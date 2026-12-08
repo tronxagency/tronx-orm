@@ -1,0 +1,203 @@
+// TronX ORM data model.
+// Local dev uses SQLite; for production switch provider to "postgresql"
+// (run `npm run db:use-postgres`). Enum-like fields are plain strings so the
+// schema stays portable between SQLite and Postgres.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Agency {
+  id         String     @id @default(cuid())
+  name       String
+  slug       String     @unique
+  createdAt  DateTime   @default(now())
+  users      User[]
+  clients    Client[]
+  activities Activity[]
+}
+
+model User {
+  id         String      @id @default(cuid())
+  email      String      @unique
+  name       String?
+  image      String?
+  /// OWNER | MANAGER | VIEWER | CLIENT (client-facing read-only login)
+  role       String      @default("VIEWER")
+  agencyId   String
+  agency     Agency      @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  /// Set only for CLIENT role users: which client workspace they can see.
+  clientId   String?
+  client     Client?     @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  lastLogin  DateTime?
+  isDemo     Boolean     @default(false)
+  createdAt  DateTime    @default(now())
+  dashboards Dashboard[]
+}
+
+model Client {
+  id          String             @id @default(cuid())
+  agencyId    String
+  agency      Agency             @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  name        String
+  slug        String
+  industry    String?
+  city        String?
+  /// Brand colour used in charts / reports
+  color       String             @default("#7c3aed")
+  /// Public read-only report link token (/r/<token>)
+  shareToken  String             @unique @default(cuid())
+  shareEnabled Boolean           @default(true)
+  isDemo      Boolean            @default(false)
+  createdAt   DateTime           @default(now())
+  locations   Location[]
+  connections GoogleConnection[]
+  competitors Competitor[]
+  users       User[]
+  activities  Activity[]
+
+  @@unique([agencyId, slug])
+}
+
+/// One OAuth grant (business.manage) for a client's Google account.
+model GoogleConnection {
+  id                    String     @id @default(cuid())
+  clientId              String
+  client                Client     @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  googleEmail           String
+  /// AES-256-GCM encrypted refresh token (never stored in plain text)
+  encryptedRefreshToken String
+  scope                 String
+  /// ACTIVE | ERROR | REVOKED | DEMO
+  status                String     @default("ACTIVE")
+  lastError             String?
+  lastSyncedAt          DateTime?
+  createdAt             DateTime   @default(now())
+  locations             Location[]
+
+  @@unique([clientId, googleEmail])
+}
+
+model Location {
+  id               String            @id @default(cuid())
+  clientId         String
+  client           Client            @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  connectionId     String?
+  connection       GoogleConnection? @relation(fields: [connectionId], references: [id], onDelete: SetNull)
+  /// "accounts/{accountId}"
+  googleAccountName  String
+  /// "locations/{locationId}" (Business Information API resource name)
+  googleLocationName String
+  title            String
+  address          String?
+  mapsUri          String?
+  isDemo           Boolean           @default(false)
+  lastSyncedAt     DateTime?
+  createdAt        DateTime          @default(now())
+  reviews          Review[]
+  rule             AutomationRule?
+
+  @@unique([googleAccountName, googleLocationName])
+}
+
+model AutomationRule {
+  id                 String   @id @default(cuid())
+  locationId         String   @unique
+  location           Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  autoReply          Boolean  @default(false)
+  /// Comma-separated star ratings that auto-post without approval, e.g. "4,5"
+  autoPostRatings    String   @default("4,5")
+  /// Only auto-handle reviews newer than this many days (0 = no limit)
+  maxAgeDays         Int      @default(30)
+  /// friendly | formal | warm-elegant | casual
+  tone               String   @default("friendly")
+  signOff            String
+  customInstructions String?
+  skipSuspectedFake  Boolean  @default(true)
+  updatedAt          DateTime @updatedAt
+}
+
+model Review {
+  id                  String    @id @default(cuid())
+  locationId          String
+  location            Location  @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  /// Full v4 resource name: accounts/{a}/locations/{l}/reviews/{r}
+  googleReviewName    String    @unique
+  reviewerName        String
+  reviewerPhotoUrl    String?
+  /// Reviewer's total public review count, when known (used by fake heuristics)
+  reviewerReviewCount Int?
+  isAnonymous         Boolean   @default(false)
+  rating              Int
+  comment             String?
+  createTime          DateTime
+  updateTime          DateTime
+  replyText           String?
+  replyTime           DateTime?
+  /// NONE | PENDING_APPROVAL | POSTED | FAILED
+  replyStatus         String    @default("NONE")
+  draftReply          String?
+  draftSource         String?
+  replyError          String?
+  /// POSITIVE | NEUTRAL | NEGATIVE
+  sentiment           String    @default("NEUTRAL")
+  sentimentScore      Float     @default(0)
+  fakeScore           Int       @default(0)
+  fakeReasons         String?
+  /// NONE | SUSPECTED | REPORTED | DISMISSED
+  flagStatus          String    @default("NONE")
+  isDemo              Boolean   @default(false)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@index([locationId, createTime])
+  @@index([replyStatus])
+}
+
+/// User-defined custom dashboard. Widgets/scope are JSON strings for portability.
+model Dashboard {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name          String
+  description   String?
+  /// JSON string[] of client ids (empty = all clients the user can see)
+  clientIds     String   @default("[]")
+  /// JSON string[] of location ids (empty = all locations of selected clients)
+  locationIds   String   @default("[]")
+  rangeDays     Int      @default(30)
+  /// JSON Widget[]: { id, type, title? }
+  widgets       String   @default("[]")
+  position      Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Competitor {
+  id          String   @id @default(cuid())
+  clientId    String
+  client      Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  name        String
+  mapsUrl     String?
+  rating      Float?
+  reviewCount Int?
+  notes       String?
+  isDemo      Boolean  @default(false)
+  updatedAt   DateTime @updatedAt
+}
+
+model Activity {
+  id        String   @id @default(cuid())
+  agencyId  String
+  agency    Agency   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  clientId  String?
+  client    Client?  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  type      String
+  message   String
+  createdAt DateTime @default(now())
+}

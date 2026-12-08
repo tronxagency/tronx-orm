@@ -1,0 +1,159 @@
+import { db } from "./db";
+import { draftReply } from "./ai";
+import { burstCounts, scoreFakeReview } from "./fake-review";
+import { analyzeSentiment } from "./sentiment";
+import { gbpClientFor } from "./gbp";
+import type { RuleInput } from "./reply-rules";
+
+export interface SyncStats {
+  locationId: string;
+  title: string;
+  fetched: number;
+  created: number;
+  autoPosted: number;
+  queued: number;
+  flagged: number;
+  error?: string;
+}
+
+export function ruleInputFor(loc: { title: string; client: { name: string }; rule: { tone: string; signOff: string; customInstructions: string | null } | null }): RuleInput {
+  return {
+    tone: loc.rule?.tone ?? "friendly",
+    signOff: loc.rule?.signOff ?? `Team ${loc.client.name}`,
+    businessName: loc.client.name,
+    customInstructions: loc.rule?.customInstructions,
+  };
+}
+
+/** Pull reviews for one location, score them, then apply its automation rule. */
+export async function syncLocation(locationId: string): Promise<SyncStats> {
+  const loc = await db.location.findUniqueOrThrow({
+    where: { id: locationId },
+    include: { connection: true, rule: true, client: true },
+  });
+  const stats: SyncStats = { locationId, title: loc.title, fetched: 0, created: 0, autoPosted: 0, queued: 0, flagged: 0 };
+  try {
+    const gbp = gbpClientFor(loc);
+    const reviews = await gbp.listReviews(loc.googleAccountName, loc.googleLocationName);
+    stats.fetched = reviews.length;
+
+    for (const r of reviews) {
+      const { sentiment, score } = analyzeSentiment(r.comment, r.rating);
+      const existing = await db.review.findUnique({ where: { googleReviewName: r.name } });
+      const replyFields = r.reply
+        ? { replyText: r.reply.comment, replyTime: r.reply.updateTime, replyStatus: "POSTED", draftReply: null }
+        : {};
+      if (existing) {
+        await db.review.update({
+          where: { id: existing.id },
+          data: { rating: r.rating, comment: r.comment ?? null, updateTime: r.updateTime, sentiment, sentimentScore: score, ...replyFields },
+        });
+      } else {
+        stats.created++;
+        await db.review.create({
+          data: {
+            locationId: loc.id,
+            googleReviewName: r.name,
+            reviewerName: r.reviewerName,
+            reviewerPhotoUrl: r.reviewerPhotoUrl,
+            reviewerReviewCount: r.reviewerReviewCount,
+            isAnonymous: r.isAnonymous,
+            rating: r.rating,
+            comment: r.comment ?? null,
+            createTime: r.createTime,
+            updateTime: r.updateTime,
+            sentiment,
+            sentimentScore: score,
+            isDemo: loc.isDemo,
+            ...replyFields,
+          },
+        });
+      }
+    }
+
+    // Fake-review heuristics (flag only; humans report in Google).
+    const recent = await db.review.findMany({ where: { locationId: loc.id, createTime: { gte: new Date(Date.now() - 180 * 86_400_000) } } });
+    const bursts = burstCounts(recent);
+    for (const r of recent) {
+      const f = scoreFakeReview({ ...r, sameDayLowRatings: bursts.get(r.id) ?? 0 });
+      const flagStatus = r.flagStatus === "NONE" && f.suspected ? "SUSPECTED" : r.flagStatus;
+      if (flagStatus === "SUSPECTED" && r.flagStatus === "NONE") stats.flagged++;
+      if (f.score !== r.fakeScore || flagStatus !== r.flagStatus)
+        await db.review.update({ where: { id: r.id }, data: { fakeScore: f.score, fakeReasons: f.reasons.join("; "), flagStatus } });
+    }
+
+    const res = await processRules(loc.id);
+    stats.autoPosted = res.autoPosted;
+    stats.queued = res.queued;
+    await db.location.update({ where: { id: loc.id }, data: { lastSyncedAt: new Date() } });
+  } catch (err) {
+    stats.error = err instanceof Error ? err.message : String(err);
+    if (loc.connectionId)
+      await db.googleConnection.update({ where: { id: loc.connectionId }, data: { status: "ERROR", lastError: stats.error } });
+  }
+  return stats;
+}
+
+/** Draft replies for unreplied reviews; auto-post those the rule allows. */
+export async function processRules(locationId: string) {
+  const loc = await db.location.findUniqueOrThrow({ where: { id: locationId }, include: { rule: true, client: true, connection: true } });
+  const rule = loc.rule;
+  const ruleInput = ruleInputFor(loc);
+  const autoRatings = new Set((rule?.autoPostRatings ?? "").split(",").map((s) => Number(s.trim())).filter(Boolean));
+  const since = rule && rule.maxAgeDays > 0 ? new Date(Date.now() - rule.maxAgeDays * 86_400_000) : new Date(0);
+  const pending = await db.review.findMany({
+    where: { locationId, replyStatus: { in: ["NONE", "FAILED"] }, createTime: { gte: since } },
+    orderBy: { createTime: "desc" },
+    take: 50,
+  });
+
+  let autoPosted = 0;
+  let queued = 0;
+  for (const r of pending) {
+    const draft = r.draftReply ? { text: r.draftReply, source: r.draftSource ?? "template" } : await draftReply(r, ruleInput);
+    const blockedAsFake = (rule?.skipSuspectedFake ?? true) && r.flagStatus === "SUSPECTED";
+    if (rule?.autoReply && autoRatings.has(r.rating) && !blockedAsFake) {
+      const ok = await postReply(r.id, draft.text, "automation");
+      if (ok.ok) autoPosted++;
+    } else {
+      await db.review.update({ where: { id: r.id }, data: { replyStatus: "PENDING_APPROVAL", draftReply: draft.text, draftSource: draft.source } });
+      queued++;
+    }
+  }
+  return { autoPosted, queued };
+}
+
+export async function postReply(reviewId: string, text: string, actor: string): Promise<{ ok: boolean; error?: string }> {
+  const review = await db.review.findUniqueOrThrow({
+    where: { id: reviewId },
+    include: { location: { include: { connection: true, client: true } } },
+  });
+  try {
+    const gbp = gbpClientFor(review.location);
+    const res = await gbp.updateReply(review.googleReviewName, text);
+    await db.review.update({
+      where: { id: reviewId },
+      data: { replyText: res.comment, replyTime: res.updateTime, replyStatus: "POSTED", draftReply: null, replyError: null },
+    });
+    await db.activity.create({
+      data: {
+        agencyId: review.location.client.agencyId,
+        clientId: review.location.clientId,
+        type: "REPLY_POSTED",
+        message: `${actor === "automation" ? "Auto-replied" : `${actor} replied`} to ${review.reviewerName} (${review.rating}★) at ${review.location.title}${review.isDemo ? " [demo]" : ""}`,
+      },
+    });
+    return { ok: true };
+  } catch (err) {
+    const error = err instanceof Error ? err.message : String(err);
+    await db.review.update({ where: { id: reviewId }, data: { replyStatus: "FAILED", replyError: error, draftReply: text } });
+    return { ok: false, error };
+  }
+}
+
+export async function syncAll(agencyId?: string) {
+  const locations = await db.location.findMany({ where: agencyId ? { client: { agencyId } } : {}, select: { id: true } });
+  const results: SyncStats[] = [];
+  for (const l of locations) results.push(await syncLocation(l.id));
+  return results;
+}
