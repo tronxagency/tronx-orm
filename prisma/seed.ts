@@ -37,6 +37,10 @@ function ratingAround(avg: number) {
 }
 
 async function main() {
+  if (process.argv.includes("--if-empty") && (await db.agency.count()) > 0) {
+    console.log("Database already has data — skipping demo seed.");
+    return;
+  }
   console.log("Seeding DEMO data…");
   await db.agency.deleteMany({ where: { slug: "tronx" } });
   const agency = await db.agency.create({ data: { name: "TRONX — TronX Ai Smart Consultancy", slug: "tronx" } });
