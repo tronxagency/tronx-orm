@@ -125,7 +125,7 @@ export async function disconnectGoogleAction(connectionId: string) {
 
 export async function syncNowAction(): Promise<{ locations: number; remaining: number; reviews: number; errors: string[] }> {
   const staff = await requireStaff();
-  const { results, remaining } = await syncAll(staff.agencyId, 240_000);
+  const { results, remaining } = await syncAll(staff.agencyId, 200_000);
   revalidatePath("/", "layout");
   return { locations: results.length, remaining, reviews: results.reduce((a, r) => a + r.fetched, 0), errors: results.filter((r) => r.error).map((r) => `${r.title}: ${r.error}`).slice(0, 20) };
 }

@@ -43,35 +43,44 @@ export async function syncLocation(locationId: string): Promise<SyncStats> {
     const reviews = await gbp.listReviews(loc.googleAccountName, loc.googleLocationName, { since });
     stats.fetched = reviews.length;
 
+    // Bulk path: one query for what we already have, createMany for new reviews, updates only for changed ones.
+    const existing = new Map(
+      (await db.review.findMany({ where: { locationId: loc.id }, select: { id: true, googleReviewName: true, rating: true, comment: true, updateTime: true, replyStatus: true, replyText: true } })).map((e) => [e.googleReviewName, e]),
+    );
+    const toCreate: Record<string, unknown>[] = [];
     for (const r of reviews) {
       const { sentiment, score } = analyzeSentiment(r.comment, r.rating);
-      const existing = await db.review.findUnique({ where: { googleReviewName: r.name } });
-      const replyFields = r.reply
-        ? { replyText: r.reply.comment, replyTime: r.reply.updateTime, replyStatus: "POSTED", draftReply: null }
-        : {};
-      if (existing) {
-        await db.review.update({
-          where: { id: existing.id },
-          data: { rating: r.rating, comment: r.comment ?? null, updateTime: r.updateTime, sentiment, sentimentScore: score, ...replyFields },
-        });
+      const replyFields = r.reply ? { replyText: r.reply.comment, replyTime: r.reply.updateTime, replyStatus: "POSTED", draftReply: null } : {};
+      const ex = existing.get(r.name);
+      if (ex) {
+        const changed = ex.rating !== r.rating || (ex.comment ?? null) !== (r.comment ?? null) || ex.updateTime.getTime() !== r.updateTime.getTime() || (r.reply && (ex.replyStatus !== "POSTED" || ex.replyText !== r.reply.comment));
+        if (changed) await db.review.update({ where: { id: ex.id }, data: { rating: r.rating, comment: r.comment ?? null, updateTime: r.updateTime, sentiment, sentimentScore: score, ...replyFields } });
       } else {
         stats.created++;
-        await db.review.create({
-          data: {
-            locationId: loc.id,
-            googleReviewName: r.name,
-            reviewerName: r.reviewerName,
-            reviewerPhotoUrl: r.reviewerPhotoUrl,
-            isAnonymous: r.isAnonymous,
-            rating: r.rating,
-            comment: r.comment ?? null,
-            createTime: r.createTime,
-            updateTime: r.updateTime,
-            sentiment,
-            sentimentScore: score,
-            ...replyFields,
-          },
+        existing.set(r.name, { id: "", googleReviewName: r.name, rating: r.rating, comment: r.comment ?? null, updateTime: r.updateTime, replyStatus: "NONE", replyText: null });
+        toCreate.push({
+          locationId: loc.id,
+          googleReviewName: r.name,
+          reviewerName: r.reviewerName,
+          reviewerPhotoUrl: r.reviewerPhotoUrl,
+          isAnonymous: r.isAnonymous,
+          rating: r.rating,
+          comment: r.comment ?? null,
+          createTime: r.createTime,
+          updateTime: r.updateTime,
+          sentiment,
+          sentimentScore: score,
+          ...replyFields,
         });
+      }
+    }
+    for (let i = 0; i < toCreate.length; i += 500) {
+      const chunk = toCreate.slice(i, i + 500) as never[];
+      try {
+        await db.review.createMany({ data: chunk });
+      } catch {
+        // A concurrent sync inserted some of these: fall back to row-by-row, ignoring duplicates.
+        for (const row of chunk) await db.review.create({ data: row }).catch(() => undefined);
       }
     }
 
@@ -167,7 +176,7 @@ export async function postReply(reviewId: string, text: string, actor: string): 
  * Sync every active location, least-recently-synced first, within a time budget
  * (Vercel function limit). Whatever is left is picked up by the next run / "Sync now".
  */
-export async function syncAll(agencyId?: string, budgetMs = 240_000) {
+export async function syncAll(agencyId?: string, budgetMs = 200_000) {
   const started = Date.now();
   const locations = await db.location.findMany({
     where: { connectionId: { not: null }, client: { status: "ACTIVE", ...(agencyId ? { agencyId } : {}) } },

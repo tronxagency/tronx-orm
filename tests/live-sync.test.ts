@@ -16,11 +16,12 @@ let exporter: typeof import("../src/lib/export-clients");
 let encrypt: (s: string) => string;
 
 const calls: { method: string; url: string }[] = [];
+let ns = 0;
 let reviewPages: Record<string, unknown>[][] = [];
 
 function review(i: number, daysAgo: number, replied = false) {
   const t = new Date(Date.now() - daysAgo * 86_400_000).toISOString();
-  return { name: `accounts/1/locations/9/reviews/r${i}`, reviewer: { displayName: `Guest ${i}` }, starRating: "FIVE", comment: `Lovely food ${i}`, createTime: t, updateTime: t, ...(replied ? { reviewReply: { comment: "Thanks!", updateTime: t } } : {}) };
+  return { name: `accounts/1/locations/9/reviews/t${ns}r${i}`, reviewer: { displayName: `Guest ${i}` }, starRating: "FIVE", comment: `Lovely food ${i}`, createTime: t, updateTime: t, ...(replied ? { reviewReply: { comment: "Thanks!", updateTime: t } } : {}) };
 }
 
 beforeAll(async () => {
@@ -51,6 +52,7 @@ afterAll(async () => {
 });
 
 beforeEach(() => {
+  ns++;
   calls.length = 0;
 });
 

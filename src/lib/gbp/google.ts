@@ -56,11 +56,18 @@ export class GoogleGbpClient implements GbpClient {
   }
 
   private async call<T>(url: string, init: RequestInit = {}): Promise<T> {
-    const res = await fetch(url, {
-      ...init,
-      headers: { Authorization: `Bearer ${await this.accessToken()}`, "Content-Type": "application/json", ...(init.headers ?? {}) },
-      cache: "no-store",
-    });
+    let res!: Response;
+    // Retry rate limits / transient errors with exponential backoff (Google quota is per-minute).
+    for (let attempt = 0; attempt < 5; attempt++) {
+      res = await fetch(url, {
+        ...init,
+        headers: { Authorization: `Bearer ${await this.accessToken()}`, "Content-Type": "application/json", ...(init.headers ?? {}) },
+        cache: "no-store",
+      });
+      if (res.ok || !(res.status === 429 || res.status >= 500) || (init.method && init.method !== "GET")) break;
+      const retryAfter = Number(res.headers.get("retry-after"));
+      await new Promise((r) => setTimeout(r, (retryAfter > 0 ? retryAfter * 1000 : 2000 * 2 ** attempt) + Math.random() * 500));
+    }
     if (!res.ok) {
       const text = await res.text();
       let msg = text;
