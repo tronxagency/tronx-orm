@@ -5,6 +5,7 @@ export type WidgetType =
   | "sentiment_trend"
   | "distribution"
   | "unreplied_list"
+  | "recent_reviews"
   | "keyword_cloud"
   | "client_leaderboard"
   | "location_table";
@@ -25,6 +26,7 @@ export const WIDGET_CATALOG: { type: WidgetType; label: string; wide?: boolean }
   { type: "sentiment_trend", label: "Sentiment trend", wide: true },
   { type: "distribution", label: "Rating distribution" },
   { type: "unreplied_list", label: "Unreplied reviews", wide: true },
+  { type: "recent_reviews", label: "Recent reviews", wide: true },
   { type: "keyword_cloud", label: "Keyword cloud" },
   { type: "client_leaderboard", label: "Client leaderboard", wide: true },
   { type: "location_table", label: "Location breakdown", wide: true },

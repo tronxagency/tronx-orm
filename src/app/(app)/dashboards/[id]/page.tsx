@@ -52,7 +52,7 @@ export default async function DashboardPage({ params, searchParams }: PageProps<
         />
       )}
       {widgets.length ? (
-        <WidgetGrid widgets={widgets} a={a} unreplied={reviews.filter((r) => r.replyStatus !== "POSTED")} readOnly={user.role === "CLIENT"} />
+        <WidgetGrid widgets={widgets} a={a} unreplied={reviews.filter((r) => r.replyStatus !== "POSTED")} recent={reviews.slice(0, 8)} readOnly={user.role === "CLIENT"} />
       ) : (
         <Empty>This dashboard has no widgets yet. Click Edit to add some.</Empty>
       )}

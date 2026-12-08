@@ -4,7 +4,9 @@ import { ThemeToggle } from "@/components/theme";
 import { db } from "@/lib/db";
 import { DEMO_MODE } from "@/lib/env";
 import { clientScope, requireUser } from "@/lib/session";
+import Link from "next/link";
 import { signOutAction } from "../actions";
+import { exitViewAsAction } from "../admin-actions";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const user = await requireUser();
@@ -18,6 +20,12 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     <div className="flex min-h-screen flex-col lg:flex-row">
       <Sidebar isClient={user.role === "CLIENT"} counts={{ inbox: user.role === "CLIENT" ? 0 : inbox, flags }} />
       <div className="flex min-w-0 flex-1 flex-col">
+        {user.viewingAs && (
+          <form action={exitViewAsAction} className="no-print flex items-center justify-center gap-3 bg-brand-600 px-4 py-1.5 text-xs font-medium text-white">
+            <span>Viewing as client: {user.client?.name} (read-only, exactly what they see)</span>
+            <button className="rounded bg-white/20 px-2 py-0.5 hover:bg-white/30">Exit client view</button>
+          </form>
+        )}
         {(DEMO_MODE || demoClients > 0) && (
           <div className="no-print bg-amber-100 px-4 py-1.5 text-center text-xs font-medium text-amber-900 dark:bg-amber-500/15 dark:text-amber-200">
             Demo mode: reviews shown for demo clients are sample data, not real Google reviews. Nothing is posted to Google for demo locations.
@@ -29,6 +37,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             {user.role === "CLIENT" && user.client ? ` · ${user.client.name}` : ""}
           </span>
           <span className="hidden text-sm sm:inline">{user.name ?? user.email}</span>
+          <Link href="/account" className="btn text-xs">Account</Link>
           <span className="badge bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">{user.role.toLowerCase()}</span>
           <ThemeToggle />
           <form action={signOutAction}>

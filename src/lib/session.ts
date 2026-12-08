@@ -1,14 +1,41 @@
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { db } from "./db";
 
 export type Role = "OWNER" | "MANAGER" | "VIEWER" | "CLIENT";
+export const VIEW_AS_COOKIE = "tronx_view_as";
 
-export async function currentUser() {
+/** The signed-in person, ignoring "view as client". */
+export async function realUser() {
   const session = await auth();
   const id = (session?.user as { id?: string } | undefined)?.id;
   if (!id) return null;
-  return db.user.findUnique({ where: { id }, include: { agency: true, client: true } });
+  const user = await db.user.findUnique({ where: { id }, include: { agency: true, client: true } });
+  if (!user || user.disabled) return null;
+  return user;
+}
+
+/**
+ * The effective user. Owners/managers who started "view as client" get that
+ * client's login user instead, so every page, query and action is scoped (and
+ * read-only) exactly as the client would see it.
+ */
+export async function currentUser() {
+  const user = await realUser();
+  if (!user) return null;
+  if (canEdit(user)) {
+    const clientId = (await cookies()).get(VIEW_AS_COOKIE)?.value;
+    if (clientId) {
+      const cu = await db.user.findFirst({
+        where: { clientId, role: "CLIENT", agencyId: user.agencyId },
+        orderBy: { createdAt: "asc" },
+        include: { agency: true, client: true },
+      });
+      if (cu) return { ...cu, viewingAs: true, realUserId: user.id };
+    }
+  }
+  return { ...user, viewingAs: false, realUserId: user.id };
 }
 
 export type CurrentUser = NonNullable<Awaited<ReturnType<typeof currentUser>>>;
@@ -25,12 +52,20 @@ export async function requireEditor() {
   return user;
 }
 
+/** Owner/manager acting as themselves (not while viewing as a client). */
+export async function requireStaff() {
+  const user = await realUser();
+  if (!user) redirect("/login");
+  if (!canEdit(user)) throw new Error("Only owners and managers can do this.");
+  return user;
+}
+
 export function canEdit(user: { role: string }) {
   return user.role === "OWNER" || user.role === "MANAGER";
 }
 
 /** Prisma where-clause for clients this user may see. */
-export function clientScope(user: CurrentUser) {
+export function clientScope(user: { role: string; clientId: string | null; agencyId: string }) {
   return user.role === "CLIENT" ? { id: user.clientId ?? "__none__" } : { agencyId: user.agencyId };
 }
 

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Copy, LayoutDashboard, Trash2 } from "lucide-react";
 import { Empty, PageHeader } from "@/components/ui";
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/session";
+import { clientScope, requireUser } from "@/lib/session";
 import { fmtDate, parseJsonArray } from "@/lib/utils";
 import { createDashboardAction, deleteDashboardAction, duplicateDashboardAction } from "../../actions";
 
@@ -12,7 +12,7 @@ export default async function Dashboards() {
   const user = await requireUser();
   const [dashboards, clients] = await Promise.all([
     db.dashboard.findMany({ where: { userId: user.id }, orderBy: [{ position: "asc" }, { createdAt: "asc" }] }),
-    db.client.findMany({ where: { agencyId: user.agencyId }, select: { id: true, name: true } }),
+    db.client.findMany({ where: clientScope(user), select: { id: true, name: true } }),
   ]);
   return (
     <>

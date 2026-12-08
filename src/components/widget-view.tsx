@@ -14,6 +14,10 @@ export interface UnrepliedItem {
   location: { title: string };
 }
 
+export interface RecentItem extends UnrepliedItem {
+  replyStatus: string;
+}
+
 export function kpiValue(a: Analytics, metric: Widget["metric"]) {
   switch (metric) {
     case "avgRating":
@@ -52,7 +56,7 @@ function Panel({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
-export function WidgetView({ widget, a, unreplied, readOnly }: { widget: Widget; a: Analytics; unreplied: UnrepliedItem[]; readOnly?: boolean }) {
+export function WidgetView({ widget, a, unreplied, recent = [], readOnly }: { widget: Widget; a: Analytics; unreplied: UnrepliedItem[]; recent?: RecentItem[]; readOnly?: boolean }) {
   const title = widgetTitle(widget);
   switch (widget.type) {
     case "kpi": {
@@ -150,6 +154,29 @@ export function WidgetView({ widget, a, unreplied, readOnly }: { widget: Widget;
           </div>
         </Panel>
       );
+    case "recent_reviews":
+      return (
+        <Panel title={title}>
+          {recent.length ? (
+            <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
+              {recent.slice(0, 8).map((r) => (
+                <li key={r.id} className="py-2 text-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium">{r.reviewerName}</span>
+                    <Stars rating={r.rating} size={12} />
+                  </div>
+                  <div className="text-xs text-zinc-500">
+                    {r.location.title} · {fmtDate(r.createTime)} · {r.replyStatus === "POSTED" ? "replied" : "awaiting reply"}
+                  </div>
+                  {r.comment && <p className="mt-1 line-clamp-2 text-zinc-600 dark:text-zinc-300">{r.comment}</p>}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <Empty>No reviews in range</Empty>
+          )}
+        </Panel>
+      );
     case "unreplied_list":
       return (
         <Panel title={title}>
@@ -181,12 +208,12 @@ export function WidgetView({ widget, a, unreplied, readOnly }: { widget: Widget;
   }
 }
 
-export function WidgetGrid({ widgets, a, unreplied, readOnly }: { widgets: Widget[]; a: Analytics; unreplied: UnrepliedItem[]; readOnly?: boolean }) {
+export function WidgetGrid({ widgets, a, unreplied, recent, readOnly }: { widgets: Widget[]; a: Analytics; unreplied: UnrepliedItem[]; recent?: RecentItem[]; readOnly?: boolean }) {
   return (
     <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
       {widgets.map((w) => (
         <div key={w.id} className={w.type === "kpi" ? "col-span-1" : "col-span-2"}>
-          <WidgetView widget={w} a={a} unreplied={unreplied} readOnly={readOnly} />
+          <WidgetView widget={w} a={a} unreplied={unreplied} recent={recent} readOnly={readOnly} />
         </div>
       ))}
     </div>

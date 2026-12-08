@@ -36,6 +36,12 @@ model User {
   client     Client?     @relation(fields: [clientId], references: [id], onDelete: Cascade)
   lastLogin  DateTime?
   isDemo     Boolean     @default(false)
+  /// bcrypt hash for email/password login (null = Google/demo sign-in only)
+  passwordHash   String?
+  disabled       Boolean   @default(false)
+  failedAttempts Int       @default(0)
+  lockedUntil    DateTime?
+  passwordChangedAt DateTime?
   createdAt  DateTime    @default(now())
   dashboards Dashboard[]
 }
@@ -112,6 +118,8 @@ model AutomationRule {
   autoReply          Boolean  @default(false)
   /// Comma-separated star ratings that auto-post without approval, e.g. "4,5"
   autoPostRatings    String   @default("4,5")
+  /// Ratings that get a reply/draft at all (others are left alone), e.g. Oktober = "3,4,5"
+  replyRatings       String   @default("1,2,3,4,5")
   /// Only auto-handle reviews newer than this many days (0 = no limit)
   maxAgeDays         Int      @default(30)
   /// friendly | formal | warm-elegant | casual

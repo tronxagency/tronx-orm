@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { BarChart3, Bot, Building2, FileText, Flag, Inbox, LayoutDashboard, LayoutGrid, Menu, Settings, Swords, X } from "lucide-react";
+import { BarChart3, Bot, Building2, FileText, Flag, Inbox, KeyRound, LayoutDashboard, LayoutGrid, Menu, Settings, Swords, X } from "lucide-react";
 import { Logo } from "./ui";
 import { cn } from "@/lib/utils";
 
@@ -17,6 +17,7 @@ const NAV = [
   { href: "/flags", label: "Suspected fakes", icon: Flag, staff: true },
   { href: "/competitors", label: "Competitors", icon: Swords },
   { href: "/reports", label: "Reports", icon: FileText },
+  { href: "/admin/logins", label: "Client logins", icon: KeyRound, staff: true },
   { href: "/settings", label: "Settings", icon: Settings, staff: true },
 ];
 

@@ -12,13 +12,27 @@ import { canEdit, clientScope, requireEditor, requireUser } from "@/lib/session"
 import { isWidgetType, type Widget } from "@/lib/widgets";
 import { slugify } from "@/lib/utils";
 import { signIn, signOut } from "@/auth";
+import { AuthError } from "next-auth";
 
 // ---------- auth ----------
 export async function demoSignInAction(formData: FormData) {
-  await signIn("demo", { as: String(formData.get("as") ?? "owner"), redirectTo: "/overview" });
+  await signIn("demo", { as: String(formData.get("as") ?? "owner"), redirectTo: "/" });
 }
 export async function googleSignInAction() {
-  await signIn("google", { redirectTo: "/overview" });
+  await signIn("google", { redirectTo: "/" });
+}
+/** Email / password login. Clients land on their own dashboard (see app/page.tsx). */
+export async function passwordSignInAction(formData: FormData) {
+  try {
+    await signIn("password", {
+      email: String(formData.get("email") ?? ""),
+      password: String(formData.get("password") ?? ""),
+      redirectTo: "/",
+    });
+  } catch (err) {
+    if (err instanceof AuthError) redirect("/login?error=CredentialsSignin");
+    throw err; // NEXT_REDIRECT on success
+  }
 }
 export async function signOutAction() {
   await signOut({ redirectTo: "/login" });
@@ -157,6 +171,7 @@ export async function updateRuleAction(formData: FormData) {
   const data = {
     autoReply: formData.get("autoReply") === "on",
     autoPostRatings: ratings,
+    replyRatings: [1, 2, 3, 4, 5].filter((n) => formData.get(`reply_${n}`) === "on").join(",") || "1,2,3,4,5",
     maxAgeDays: Math.max(0, Math.min(3650, Number(formData.get("maxAgeDays") ?? 30) || 0)),
     tone: z.enum(["friendly", "formal", "warm-elegant", "casual"]).parse(formData.get("tone")),
     signOff: z.string().min(2).max(80).parse(String(formData.get("signOff") ?? "").trim()),
@@ -186,6 +201,7 @@ const dashboardSchema = z.object({
 
 async function ownDashboard(id: string) {
   const user = await requireUser();
+  if (user.viewingAs) throw new Error("Read-only while viewing as a client.");
   const d = await db.dashboard.findFirst({ where: { id, userId: user.id } });
   if (!d) throw new Error("Dashboard not found");
   return { user, d };
@@ -193,6 +209,7 @@ async function ownDashboard(id: string) {
 
 export async function createDashboardAction(formData: FormData) {
   const user = await requireUser();
+  if (user.viewingAs) throw new Error("Read-only while viewing as a client.");
   const name = String(formData.get("name") ?? "").trim() || "Untitled dashboard";
   const template = String(formData.get("template") ?? "default");
   const { defaultWidgets, newWidgetId } = await import("@/lib/widgets");

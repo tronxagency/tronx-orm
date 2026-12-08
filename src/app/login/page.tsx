@@ -4,12 +4,12 @@ import { Logo } from "@/components/ui";
 import { ThemeToggle } from "@/components/theme";
 import { currentUser } from "@/lib/session";
 import { DEMO_MODE, GOOGLE_CONFIGURED } from "@/lib/env";
-import { demoSignInAction, googleSignInAction } from "../actions";
+import { demoSignInAction, googleSignInAction, passwordSignInAction } from "../actions";
 
 export const metadata = { title: "Sign in" };
 
 export default async function Login({ searchParams }: PageProps<"/login">) {
-  if (await currentUser()) redirect("/overview");
+  if (await currentUser()) redirect("/");
   const { error } = await searchParams;
   return (
     <main className="grid min-h-screen lg:grid-cols-2">
@@ -39,9 +39,27 @@ export default async function Login({ searchParams }: PageProps<"/login">) {
           </div>
           {error && (
             <p className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">
-              {error === "NotInvited" ? "This Google account hasn't been invited yet. Ask an owner to add you in Settings." : "Sign-in failed. Please try again."}
+              {error === "NotInvited"
+                ? "This Google account hasn't been invited yet. Ask an owner to add you in Settings."
+                : error === "CredentialsSignin"
+                  ? "Incorrect email/password, or the account is disabled or temporarily locked (5 wrong attempts lock it for 15 minutes)."
+                  : "Sign-in failed. Please try again."}
             </p>
           )}
+          <form action={passwordSignInAction} className="space-y-3">
+            <div>
+              <label className="label" htmlFor="email">Email or login ID</label>
+              <input id="email" name="email" type="text" autoComplete="username" required className="input" placeholder="yourbusiness@tronx-orm" />
+            </div>
+            <div>
+              <label className="label" htmlFor="password">Password</label>
+              <input id="password" name="password" type="password" autoComplete="current-password" required className="input" />
+            </div>
+            <button className="btn btn-primary w-full py-2.5">Sign in</button>
+          </form>
+          <div className="flex items-center gap-3 text-xs text-zinc-400">
+            <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" /> or <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
+          </div>
           {GOOGLE_CONFIGURED ? (
             <form action={googleSignInAction}>
               <button className="btn w-full py-2.5">Continue with Google</button>

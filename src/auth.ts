@@ -3,6 +3,10 @@ import Google from "next-auth/providers/google";
 import Credentials from "next-auth/providers/credentials";
 import { db } from "@/lib/db";
 import { DEMO_MODE, GOOGLE_CONFIGURED } from "@/lib/env";
+import { afterFailure, isLocked, normalizeLogin, verifyPassword } from "@/lib/passwords";
+
+// Fixed hash so unknown logins cost the same time as wrong passwords (no user enumeration by timing).
+const DUMMY_HASH = "$2b$10$CwTycUXWue0Thq9StjUM0uJ8y.2x3sO3K8R3Z0pP1zq9nqQJ0Y5eS";
 
 /** Emails allowed to self-register as agency OWNER (comma separated). */
 const ownerEmails = (process.env.AGENCY_OWNER_EMAILS ?? "")
@@ -18,6 +22,31 @@ async function defaultAgency() {
 }
 
 const providers = [];
+// Email / password login for client users and agency staff.
+providers.push(
+  Credentials({
+    id: "password",
+    name: "Email and password",
+    credentials: { email: { label: "Email or login ID", type: "text" }, password: { label: "Password", type: "password" } },
+    async authorize(creds) {
+      const login = normalizeLogin(String(creds?.email ?? ""));
+      const password = String(creds?.password ?? "");
+      if (!login || !password) return null;
+      const user = await db.user.findUnique({ where: { email: login } });
+      if (!user || !user.passwordHash || user.disabled) {
+        await verifyPassword(password, DUMMY_HASH).catch(() => false);
+        return null;
+      }
+      if (isLocked(user)) return null;
+      if (!(await verifyPassword(password, user.passwordHash))) {
+        await db.user.update({ where: { id: user.id }, data: afterFailure(user) });
+        return null;
+      }
+      await db.user.update({ where: { id: user.id }, data: { failedAttempts: 0, lockedUntil: null, lastLogin: new Date() } });
+      return { id: user.id, email: user.email, name: user.name };
+    },
+  }),
+);
 if (GOOGLE_CONFIGURED) providers.push(Google({ authorization: { params: { prompt: "select_account" } } }));
 if (DEMO_MODE)
   providers.push(
@@ -33,6 +62,7 @@ if (DEMO_MODE)
     }),
   );
 
+
 export const { handlers, auth, signIn, signOut } = NextAuth({
   trustHost: true,
   session: { strategy: "jwt" },
@@ -44,12 +74,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       const email = user.email?.toLowerCase();
       if (!email) return false;
       const existing = await db.user.findUnique({ where: { email } });
+      if (existing?.disabled) return false;
       if (existing) {
         await db.user.update({ where: { id: existing.id }, data: { lastLogin: new Date(), name: existing.name ?? user.name, image: user.image } });
         return true;
       }
       // First ever user, or an allow-listed owner email, becomes an OWNER.
-      const count = await db.user.count({ where: { isDemo: false } });
+      const count = await db.user.count({ where: { isDemo: false, role: "OWNER" } });
       if (ownerEmails.includes(email) || (count === 0 && ownerEmails.length === 0)) {
         const agency = await defaultAgency();
         await db.user.create({ data: { email, name: user.name, image: user.image, role: "OWNER", agencyId: agency.id, lastLogin: new Date() } });

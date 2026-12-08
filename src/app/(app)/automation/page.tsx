@@ -35,6 +35,7 @@ export default async function Automation() {
         {locations.map((l) => {
           const r = l.rule;
           const auto = new Set((r?.autoPostRatings ?? "4,5").split(","));
+          const replyOn = new Set((r?.replyRatings ?? "1,2,3,4,5").split(","));
           return (
             <form key={l.id} action={updateRuleAction} className="card space-y-4">
               <input type="hidden" name="locationId" value={l.id} />
@@ -48,7 +49,18 @@ export default async function Automation() {
                   <input type="checkbox" name="autoReply" defaultChecked={r?.autoReply ?? false} disabled={readOnly} /> Auto-reply on
                 </label>
               </div>
-              <div className="grid gap-3 md:grid-cols-4">
+              <div className="grid gap-3 md:grid-cols-5">
+                <div>
+                  <span className="label">Reply to these ratings only</span>
+                  <div className="flex gap-2 text-sm">
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <label key={n} className="flex items-center gap-1">
+                        <input type="checkbox" name={`reply_${n}`} defaultChecked={replyOn.has(String(n))} disabled={readOnly} />
+                        {n}★
+                      </label>
+                    ))}
+                  </div>
+                </div>
                 <div>
                   <span className="label">Auto-post these ratings</span>
                   <div className="flex gap-2 text-sm">

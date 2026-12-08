@@ -151,15 +151,20 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
             </Link>
           </div>
 
+          {editor && (
           <div className="card space-y-2">
             <h2 className="font-semibold">Client logins</h2>
             <ul className="text-sm">
               {client.users.map((u) => (
                 <li key={u.id}>{u.email}</li>
               ))}
-              {!client.users.length && <li className="text-zinc-500">No client logins. Add one in Settings → Team.</li>}
+              {!client.users.length && <li className="text-zinc-500">No client logins yet.</li>}
             </ul>
+            <Link className="text-sm text-brand-600 hover:underline" href="/admin/logins">
+              Manage client logins →
+            </Link>
           </div>
+          )}
 
           {user.role === "OWNER" && (
             <form action={deleteClientAction.bind(null, client.id)}>

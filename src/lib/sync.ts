@@ -100,9 +100,10 @@ export async function processRules(locationId: string) {
   const rule = loc.rule;
   const ruleInput = ruleInputFor(loc);
   const autoRatings = new Set((rule?.autoPostRatings ?? "").split(",").map((s) => Number(s.trim())).filter(Boolean));
+  const replyRatings = rule?.replyRatings ? new Set(rule.replyRatings.split(",").map((s) => Number(s.trim())).filter(Boolean)) : null;
   const since = rule && rule.maxAgeDays > 0 ? new Date(Date.now() - rule.maxAgeDays * 86_400_000) : new Date(0);
   const pending = await db.review.findMany({
-    where: { locationId, replyStatus: { in: ["NONE", "FAILED"] }, createTime: { gte: since } },
+    where: { locationId, replyStatus: { in: ["NONE", "FAILED"] }, createTime: { gte: since }, ...(replyRatings ? { rating: { in: [...replyRatings] } } : {}) },
     orderBy: { createTime: "desc" },
     take: 50,
   });

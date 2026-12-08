@@ -13,9 +13,13 @@ export interface ReviewFilter {
 export function reviewWhere(user: CurrentUser, f: ReviewFilter) {
   const from = f.from ?? (f.rangeDays ? new Date(Date.now() - f.rangeDays * 86_400_000) : undefined);
   return {
+    // AND (never spread) so a CLIENT user can't widen their scope via filters.
     location: {
-      client: { ...clientScope(user), ...(f.clientIds?.length ? { id: { in: f.clientIds } } : {}) },
-      ...(f.locationIds?.length ? { id: { in: f.locationIds } } : {}),
+      AND: [
+        { client: clientScope(user) },
+        ...(f.clientIds?.length ? [{ clientId: { in: f.clientIds } }] : []),
+        ...(f.locationIds?.length ? [{ id: { in: f.locationIds } }] : []),
+      ],
     },
     ...(from || f.to ? { createTime: { ...(from ? { gte: from } : {}), ...(f.to ? { lte: f.to } : {}) } } : {}),
   };

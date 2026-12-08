@@ -13,7 +13,8 @@ if (url.startsWith("postgres")) {
   run("node scripts/use-postgres.mjs");
   run("npx prisma generate");
   run("npx prisma db push");
-  if (process.env.DEMO_MODE === "true") run("npx tsx prisma/seed.ts --if-empty");
+  // Demo data only when DEMO_MODE; client logins (CLIENT_LOGINS_SEED, bcrypt hashes) are created once either way.
+  run(process.env.DEMO_MODE === "true" ? "npx tsx prisma/seed.ts --if-empty" : "npx tsx prisma/seed.ts --logins-only");
 } else {
   console.log("▶ No Postgres DATABASE_URL — building DEMO-ONLY SQLite snapshot");
   // VERCEL="" so src/lib/db.ts writes to prisma/demo.db (not the runtime /tmp copy)

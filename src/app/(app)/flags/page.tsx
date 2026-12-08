@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { DemoBadge, Empty, PageHeader, Stars } from "@/components/ui";
 import { FlagButtons } from "@/components/flag-buttons";
 import { db } from "@/lib/db";
@@ -11,6 +12,7 @@ export default async function Flags({ searchParams }: PageProps<"/flags">) {
   const sp = await searchParams;
   const status = typeof sp.status === "string" ? sp.status : "SUSPECTED";
   const user = await requireUser();
+  if (user.role === "CLIENT") redirect("/overview");
   const reviews = await db.review.findMany({
     where: { flagStatus: status, location: { client: clientScope(user) } },
     orderBy: [{ fakeScore: "desc" }, { createTime: "desc" }],
