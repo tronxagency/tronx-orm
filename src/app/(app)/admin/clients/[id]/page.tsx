@@ -6,6 +6,8 @@ import { db } from "@/lib/db";
 import { availableLocations } from "@/lib/gbp/connections";
 import { mapsLink, resourceId } from "@/lib/gbp/types";
 import { fmtDate } from "@/lib/utils";
+import { appUrl } from "@/lib/env";
+import { CATEGORIES } from "@/lib/category";
 import { updateRuleAction } from "../../../../actions";
 import { viewAsClientAction } from "../../../../admin-actions";
 import { deleteClientAction, detachLocationAction, setClientStatusAction, updateClientAction } from "../../../../onboarding-actions";
@@ -19,12 +21,13 @@ export default async function AdminClient({ params, searchParams }: PageProps<"/
   const user = await requireAdminPage();
   const client = await db.client.findFirst({
     where: { id, agencyId: user.agencyId },
-    include: { locations: { orderBy: { title: "asc" }, include: { rule: true, connection: { select: { googleEmail: true } }, _count: { select: { reviews: true } } } }, users: { where: { role: "CLIENT" } } },
+    include: { locations: { orderBy: { title: "asc" }, include: { rule: true, connection: { select: { googleEmail: true } }, _count: { select: { reviews: true } } } }, users: { where: { role: "CLIENT" } }, groupMembers: { select: { id: true, name: true, users: { where: { role: "CLIENT" }, select: { id: true, email: true, disabled: true } } } } },
   });
   if (!client) notFound();
   const unreplied = await db.review.count({ where: { location: { clientId: client.id }, replyStatus: { not: "POSTED" } } });
   const available = await availableLocations(user.agencyId);
   const disabled = client.status === "DISABLED";
+  const portalBase = appUrl();
 
   return (
     <>
@@ -35,10 +38,12 @@ export default async function AdminClient({ params, searchParams }: PageProps<"/
           <>
             <Link className="btn" href={`/clients/${client.id}`}>Client workspace</Link>
             <ResyncClientButton clientId={client.id} />
-            {client.users.length > 0 && <form action={viewAsClientAction.bind(null, client.id)}><button className="btn">View as client</button></form>}
+            <form action={viewAsClientAction.bind(null, client.id)}><button className="btn">View client portal</button></form>
           </>
         }
       />
+      {sp.error === "group" && <p className="mb-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">This is a brand group. Ungroup it on the Admin page first (members are restored).</p>}
+      {client.mergedIntoId && <p className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">This client is grouped into a brand portal; its locations and logins now show under the group.</p>}
       {sp.error === "confirm" && <p className="mb-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">Type the exact client name to confirm deletion.</p>}
 
       <div className="grid gap-4 lg:grid-cols-3">
@@ -53,13 +58,35 @@ export default async function AdminClient({ params, searchParams }: PageProps<"/
               </div>
             ))}
           </div>
-          <button className="btn btn-primary">Save details</button>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div>
+              <label className="label">Category <span className="text-zinc-400">({client.categorySource === "manual" ? "set manually" : `auto from ${client.categorySource === "gbp" ? "GBP category" : "name"}`})</span></label>
+              <select name="category" defaultValue={client.categorySource === "manual" ? client.category : ""} className="input">
+                <option value="">Keep: {client.category}</option>
+                <option value="auto">Auto-detect again</option>
+                {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="label">Logo URL (https)</label>
+              <input name="logoUrl" defaultValue={client.logoUrl ?? ""} className="input" placeholder="https://…/logo.png" />
+            </div>
+            <div>
+              <label className="label">Brand colour</label>
+              <input name="color" type="color" defaultValue={client.color} className="input h-10 p-1" />
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <button className="btn btn-primary">Save details</button>
+            <span className="text-xs text-zinc-500">Portal: <a className="text-brand-600 hover:underline" href={`/p/${client.slug}`}>{portalBase}/p/{client.slug}</a></span>
+          </div>
         </form>
 
         <div className="space-y-4">
           <div className="card space-y-2">
             <h2 className="font-semibold">Logins</h2>
-            <ul className="text-sm">{client.users.map((u) => <li key={u.id}>{u.email}{u.disabled ? " (disabled)" : ""}</li>)}{!client.users.length && <li className="text-zinc-500">No client login.</li>}</ul>
+            <ul className="text-sm">{[...client.users, ...client.groupMembers.flatMap((m) => m.users)].map((u) => <li key={u.id}>{u.email}{u.disabled ? " (disabled)" : ""}</li>)}{!client.users.length && !client.groupMembers.some((m) => m.users.length) && <li className="text-zinc-500">No client login.</li>}</ul>
+            {client.isGroup && <p className="text-xs text-zinc-500">Brand group of {client.groupMembers.length}: member logins open this group portal.</p>}
             <Link className="text-sm text-brand-600 hover:underline" href="/admin/logins">Create / reset / disable logins →</Link>
           </div>
           <div className="card space-y-2">

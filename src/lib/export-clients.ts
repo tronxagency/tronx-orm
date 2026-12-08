@@ -8,11 +8,13 @@ import { fmtDate } from "./utils";
 
 export const EXPORT_HEADERS = [
   "Client",
+  "Category",
   "Address",
   "GBP Account ID",
   "Location ID / Business ID",
   "Place ID",
   "Maps link",
+  "Portal URL",
   "Login URL",
   "Login email",
   "Password",
@@ -40,10 +42,13 @@ export interface ExportOptions {
  */
 export async function buildExportRows(agencyId: string, opts: ExportOptions = {}) {
   const clients = await db.client.findMany({
-    where: { agencyId },
+    where: { agencyId, status: { not: "MERGED" } },
     orderBy: { name: "asc" },
     include: { locations: { orderBy: { title: "asc" }, include: { rule: true } }, users: { where: { role: "CLIENT" }, orderBy: { createdAt: "asc" } } },
   });
+  // Members of brand groups: their logins/rows stay per original location.
+  const members = await db.client.findMany({ where: { agencyId, status: "MERGED" }, include: { users: { where: { role: "CLIENT" }, orderBy: { createdAt: "asc" } } } });
+  const memberById = new Map(members.map((m) => [m.id, m]));
   const stats = await db.review.groupBy({
     by: ["locationId"],
     where: { location: { client: { agencyId } } },
@@ -55,8 +60,11 @@ export async function buildExportRows(agencyId: string, opts: ExportOptions = {}
   const unrepByLoc = new Map(unrep.map((x) => [x.locationId, x._count._all]));
   const shown = new Map<string, string>(); // userId → plaintext for this export only
   const rows: string[][] = [];
-  for (const c of clients) {
-    let users: { id: string; email: string; passwordHash: string | null }[] = c.users;
+  type U = { id: string; email: string; passwordHash: string | null };
+  const memo = new Map<string, U[]>();
+  const resolveUsers = async (c: { id: string; name: string; slug: string }, existing: U[]) => {
+    if (memo.has(c.id)) return memo.get(c.id)!;
+    let users: U[] = existing;
     if (!users.length && opts.createMissing) {
       const created = await createClientLogin({ agencyId }, c);
       shown.set(created.userId, created.password);
@@ -68,21 +76,33 @@ export async function buildExportRows(agencyId: string, opts: ExportOptions = {}
         shown.set(u.id, pw);
       }
     }
-    const login = users[0];
-    const password = login ? (shown.get(login.id) ?? (login.passwordHash ? PASSWORD_HIDDEN : "no password — reset to set one")) : "";
+    memo.set(c.id, users);
+    return users;
+  };
+  const pwFor = (login: U | undefined) => (login ? (shown.get(login.id) ?? (login.passwordHash ? PASSWORD_HIDDEN : "no password — reset to set one")) : "");
+  for (const c of clients) {
+    const ownUsers = c.isGroup && !c.users.length ? [] : await resolveUsers(c, c.users);
+    const portal = `${appUrl()}/p/${c.slug}`;
     const locs = c.locations.length ? c.locations : [null];
     for (const l of locs) {
+      const member = l?.homeClientId ? memberById.get(l.homeClientId) : undefined;
+      const users = member ? await resolveUsers(member, member.users) : ownUsers;
+      const login = users[0];
+      const password = pwFor(login);
+      const name = member ? `${c.name} — ${member.name}` : c.name;
       rows.push([
-        c.status === "DISABLED" ? `${c.name} (disabled)` : c.name,
+        c.status === "DISABLED" ? `${name} (disabled)` : name,
+        c.category,
         l?.address ?? "",
         l ? resourceId(l.googleAccountName) : "",
         l ? resourceId(l.googleLocationName) : "",
         l?.placeId ?? "",
         l ? mapsLink(l) : "",
-        `${appUrl()}/login`,
+        portal,
+        `${portal}/login`,
         login?.email ?? "",
         password,
-        c.contactEmail || "needs email",
+        member?.contactEmail || c.contactEmail || "needs email",
         !l ? "no location" : l.rule?.autoReply ? `ON (${l.rule.autoPostRatings}★)` : "OFF",
         l?.lastSyncedAt ? fmtDate(l.lastSyncedAt, true) : "never",
         l ? String(statByLoc.get(l.id)?._count._all ?? 0) : "",
@@ -98,13 +118,14 @@ export async function buildClientsExport(agencyId: string, opts: ExportOptions =
   const rows = await buildExportRows(agencyId, opts);
   const header = EXPORT_HEADERS.map((h) => ({ value: h, fontWeight: "bold" as const, backgroundColor: "#E5E7EB" }));
   const data = [header, ...rows.map((r) => r.map((v) => ({ value: v, type: String })))];
-  const widths = [30, 44, 22, 24, 30, 40, 34, 36, 24, 30, 16, 20, 14, 12, 14];
+  const widths = [34, 22, 44, 22, 24, 30, 40, 44, 50, 36, 24, 30, 16, 20, 14, 12, 14];
   const bold = (value: string) => ({ value, fontWeight: "bold" as const });
   const adminRows = [
     [bold("Agency admin"), bold("")],
     [{ value: "Admin login URL", type: String }, { value: `${appUrl()}/login`, type: String }],
     [{ value: "Admin login ID", type: String }, { value: process.env.ADMIN_LOGIN_EMAIL || "admin@tronx-orm", type: String }],
     [{ value: "Admin password", type: String }, { value: "Kept privately on the box (not in this sheet). Owner can also sign in with Google (tronx.agency@gmail.com).", type: String }],
+    [{ value: "Client portals", type: String }, { value: `Each client signs in at its own portal: ${appUrl()}/p/<client>/login (see “Portal URL”). A client login only works on its own portal. ${appUrl()}/login also still works.`, type: String }],
     [{ value: "Note", type: String }, { value: "Client passwords appear only for logins created or reset in this export; otherwise “set — reset to view”.", type: String }],
   ];
   return (await writeExcelFile(

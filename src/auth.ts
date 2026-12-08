@@ -3,6 +3,7 @@ import Google from "next-auth/providers/google";
 import Credentials from "next-auth/providers/credentials";
 import { db } from "@/lib/db";
 import { GOOGLE_CONFIGURED } from "@/lib/env";
+import { clientMayUsePortal } from "@/lib/portal-rules";
 import { afterFailure, isLocked, normalizeLogin, verifyPassword } from "@/lib/passwords";
 
 // Fixed hash so unknown logins cost the same time as wrong passwords (no user enumeration by timing).
@@ -27,7 +28,7 @@ providers.push(
   Credentials({
     id: "password",
     name: "Email and password",
-    credentials: { email: { label: "Email or login ID", type: "text" }, password: { label: "Password", type: "password" } },
+    credentials: { email: { label: "Email or login ID", type: "text" }, password: { label: "Password", type: "password" }, portal: { label: "Portal", type: "text" } },
     async authorize(creds) {
       const login = normalizeLogin(String(creds?.email ?? ""));
       const password = String(creds?.password ?? "");
@@ -38,6 +39,15 @@ providers.push(
         return null;
       }
       if (isLocked(user)) return null;
+      // Portal-scoped login: a client login only works on its own portal (/p/<slug>/login).
+      const portal = String(creds?.portal ?? "").trim().toLowerCase();
+      if (user.role === "CLIENT" && portal) {
+        const group = user.client?.mergedIntoId ? await db.client.findUnique({ where: { id: user.client.mergedIntoId } }) : null;
+        if (!clientMayUsePortal(user.client, group, portal)) {
+          await verifyPassword(password, DUMMY_HASH).catch(() => false);
+          return null;
+        }
+      }
       if (!(await verifyPassword(password, user.passwordHash))) {
         await db.user.update({ where: { id: user.id }, data: afterFailure(user) });
         return null;

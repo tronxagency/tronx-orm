@@ -4,11 +4,14 @@ import { ThemeToggle } from "@/components/theme";
 import { db } from "@/lib/db";
 import { clientScope, requireUser } from "@/lib/session";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { signOutAction } from "../actions";
 import { exitViewAsAction } from "../admin-actions";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const user = await requireUser();
+  // Clients only ever use their own portal (/p/<slug>); the agency app is staff-only.
+  if (user.role === "CLIENT") redirect(user.client ? `/p/${user.client.slug}` : "/login");
   const scope = { location: { client: clientScope(user) } };
   const [inbox, flags] = await Promise.all([
     db.review.count({ where: { ...scope, replyStatus: { in: ["PENDING_APPROVAL", "NONE", "FAILED"] } } }),

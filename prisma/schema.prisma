@@ -62,8 +62,18 @@ model Client {
   contactName  String?
   contactEmail String?
   contactPhone String?
-  /// ACTIVE | DISABLED (disabled = no sync, client logins blocked)
+  /// ACTIVE | DISABLED (no sync, logins blocked) | MERGED (locations moved into a brand group)
   status       String            @default("ACTIVE")
+  /// Restaurant | Cafe | Bar/Pub | Brewery | Shopping Mall | Retail/Jewellery/Textiles | Salon | Hospital/Clinic | Hotel/Resort | Event venue | Other
+  category     String            @default("Other")
+  /// gbp | name | manual (manual is never overwritten by auto-assignment)
+  categorySource String          @default("name")
+  logoUrl      String?
+  /// Set when this client was grouped into a brand group (reversible: ungroup restores it)
+  mergedIntoId String?
+  mergedInto   Client?           @relation("BrandGroup", fields: [mergedIntoId], references: [id], onDelete: SetNull)
+  groupMembers Client[]          @relation("BrandGroup")
+  isGroup      Boolean           @default(false)
   createdAt   DateTime           @default(now())
   locations   Location[]
   competitors Competitor[]
@@ -111,6 +121,11 @@ model Location {
   mapsUri          String?
   placeId          String?
   accountDisplayName String?
+  /// GBP primary category, e.g. "gcid:brewpub" / "Brewpub"
+  primaryCategory     String?
+  primaryCategoryName String?
+  /// Original client before brand grouping (ungroup moves the location back)
+  homeClientId     String?
   lastSyncedAt     DateTime?
   /// Newest review updateTime seen; incremental syncs stop paging once older
   reviewsSyncedThrough DateTime?
@@ -166,6 +181,10 @@ model Review {
   draftReply          String?
   draftSource         String?
   replyError          String?
+  /// Client portal: the client approved the current draft (agency still posts manually)
+  clientApprovedAt    DateTime?
+  /// Client portal: who suggested/edited the draft (login email)
+  clientSuggestedBy   String?
   /// POSITIVE | NEUTRAL | NEGATIVE
   sentiment           String    @default("NEUTRAL")
   sentimentScore      Float     @default(0)

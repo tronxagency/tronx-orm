@@ -112,10 +112,10 @@ export async function importClientLoginsAction(formData: FormData): Promise<{ re
 export async function viewAsClientAction(clientId: string) {
   const staff = await requireStaff();
   const client = await ownClient(staff.agencyId, clientId);
-  const login = await db.user.findFirst({ where: { clientId: client.id, role: "CLIENT" } });
-  if (!login) redirect("/admin/logins?error=nologin");
-  (await cookies()).set(VIEW_AS_COOKIE, client.id, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 4 * 3600 });
-  redirect("/");
+  // "View as client" = open the client's own portal as agency staff (read-only, no impersonation cookie).
+  (await cookies()).delete(VIEW_AS_COOKIE);
+  const target = client.mergedIntoId ? await db.client.findUnique({ where: { id: client.mergedIntoId } }) : client;
+  redirect(`/p/${(target ?? client).slug}`);
 }
 
 export async function exitViewAsAction() {

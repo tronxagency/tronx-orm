@@ -1,5 +1,9 @@
 "use server";
 
+import { assignCategory } from "@/lib/client-meta";
+import { isCategory } from "@/lib/category";
+import { groupClients, ungroup } from "@/lib/groups";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -153,7 +157,21 @@ export async function updateClientAction(formData: FormData) {
   const name = z.string().trim().min(2).max(120).parse(formData.get("name"));
   const contactEmail = f("contactEmail");
   if (contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) throw new Error("Contact email looks invalid");
-  await db.client.update({ where: { id }, data: { name, contactName: f("contactName"), contactEmail, contactPhone: f("contactPhone"), industry: f("industry"), city: f("city") } });
+  const cat = f("category");
+  const logoUrl = f("logoUrl");
+  if (logoUrl && !/^https:\/\/\S+$/.test(logoUrl)) throw new Error("Logo URL must start with https://");
+  const color = f("color");
+  if (color && !/^#[0-9a-f]{6}$/i.test(color)) throw new Error("Brand colour must look like #7c3aed");
+  await db.client.update({
+    where: { id },
+    data: {
+      name, contactName: f("contactName"), contactEmail, contactPhone: f("contactPhone"), industry: f("industry"), city: f("city"), logoUrl,
+      ...(color ? { color } : {}),
+      ...(cat && cat !== "auto" && isCategory(cat) ? { category: cat, categorySource: "manual" } : {}),
+      ...(cat === "auto" ? { categorySource: "name" } : {}),
+    },
+  });
+  if (cat === "auto") await assignCategory(id);
   revalidatePath(`/admin/clients/${id}`);
   revalidatePath("/admin");
 }
@@ -172,6 +190,7 @@ export async function deleteClientAction(formData: FormData) {
   const id = String(formData.get("clientId") ?? "");
   const client = await db.client.findFirstOrThrow({ where: { id, agencyId: staff.agencyId } });
   if (String(formData.get("confirm") ?? "").trim() !== client.name) redirect(`/admin/clients/${id}?error=confirm`);
+  if (client.isGroup) redirect(`/admin/clients/${id}?error=group`);
   // Local data only (reviews, logins, dashboards). Nothing is changed on Google.
   await db.client.delete({ where: { id } });
   await db.activity.create({ data: { agencyId: staff.agencyId, type: "CLIENT_DELETED", message: `Client ${client.name} deleted (local data only)` } });
@@ -197,4 +216,28 @@ export async function detachLocationAction(locationId: string) {
   const loc = await db.location.findFirstOrThrow({ where: { id: locationId, client: { agencyId: staff.agencyId } } });
   await db.location.delete({ where: { id: loc.id } });
   revalidatePath(`/admin/clients/${loc.clientId}`);
+}
+
+// ---- categories & brand groups --------------------------------------------------
+export async function reassignCategoriesAction() {
+  const staff = await requireStaff();
+  const clients = await db.client.findMany({ where: { agencyId: staff.agencyId, categorySource: { not: "manual" }, status: { not: "MERGED" } }, select: { id: true } });
+  for (const c of clients) await assignCategory(c.id);
+  revalidatePath("/admin");
+}
+
+export async function groupClientsAction(formData: FormData) {
+  const staff = await requireStaff();
+  const brand = z.string().trim().min(2).max(120).parse(formData.get("brand"));
+  const ids = formData.getAll("member").map(String).filter(Boolean);
+  if (ids.length < 1) throw new Error("Pick at least one client");
+  await groupClients(staff.agencyId, ids, brand);
+  revalidatePath("/admin");
+}
+
+export async function ungroupAction(groupId: string) {
+  const staff = await requireStaff();
+  await ungroup(staff.agencyId, groupId);
+  revalidatePath("/admin");
+  redirect("/admin?ungrouped=1");
 }

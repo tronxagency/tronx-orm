@@ -1,4 +1,5 @@
 import { db } from "./db";
+import { assignCategory } from "./client-meta";
 import { ensureClientDashboard } from "./client-dashboard";
 import { generatePassword, hashPassword, normalizeLogin } from "./passwords";
 import { slugify } from "./utils";
@@ -48,13 +49,14 @@ export async function attachLocations(clientId: string, clientName: string, locs
   for (const l of locs) {
     const saved = await db.location.upsert({
       where: { googleAccountName_googleLocationName: { googleAccountName: l.accountName, googleLocationName: l.name } },
-      create: { clientId, connectionId: l.connectionId, googleAccountName: l.accountName, googleLocationName: l.name, title: l.title, address: l.address ?? null, mapsUri: l.mapsUri ?? null, placeId: l.placeId ?? null, accountDisplayName: l.accountDisplayName },
-      update: { clientId, connectionId: l.connectionId, title: l.title, address: l.address ?? null, mapsUri: l.mapsUri ?? null, placeId: l.placeId ?? null, accountDisplayName: l.accountDisplayName },
+      create: { clientId, connectionId: l.connectionId, googleAccountName: l.accountName, googleLocationName: l.name, title: l.title, address: l.address ?? null, mapsUri: l.mapsUri ?? null, placeId: l.placeId ?? null, accountDisplayName: l.accountDisplayName, primaryCategory: l.primaryCategory ?? null, primaryCategoryName: l.primaryCategoryName ?? null },
+      update: { clientId, connectionId: l.connectionId, title: l.title, address: l.address ?? null, mapsUri: l.mapsUri ?? null, placeId: l.placeId ?? null, accountDisplayName: l.accountDisplayName, primaryCategory: l.primaryCategory ?? null, primaryCategoryName: l.primaryCategoryName ?? null },
     });
     const rule = { autoReply: rs.autoReply, tone: rs.tone, signOff: rs.signOff || `Team ${clientName}`, replyRatings: ratingsCsv(rs.ratings), autoPostRatings: ratingsCsv(rs.ratings) };
     await db.automationRule.upsert({ where: { locationId: saved.id }, create: { locationId: saved.id, ...rule }, update: rule });
     ids.push(saved.id);
   }
+  await assignCategory(clientId);
   return ids;
 }
 

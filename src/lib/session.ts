@@ -13,6 +13,12 @@ export async function realUser() {
   if (!id) return null;
   const user = await db.user.findUnique({ where: { id }, include: { agency: true, client: true } });
   if (!user || user.disabled || user.client?.status === "DISABLED") return null;
+  // Logins of clients that were grouped into a brand resolve to the group (reversible).
+  if (user.client?.mergedIntoId) {
+    const group = await db.client.findUnique({ where: { id: user.client.mergedIntoId } });
+    if (!group || group.status === "DISABLED") return null;
+    return { ...user, clientId: group.id, client: group };
+  }
   return user;
 }
 

@@ -12,6 +12,8 @@ export interface GbpLocation {
   address?: string;
   mapsUri?: string;
   placeId?: string;
+  primaryCategory?: string; // "categories/gcid:brewpub" or "gcid:brewpub"
+  primaryCategoryName?: string;
 }
 
 export interface GbpReview {

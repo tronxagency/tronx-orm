@@ -61,7 +61,7 @@ async function setup(autoReply: boolean) {
   const conn = await db.googleConnection.create({ data: { agencyId: agency.id, googleEmail: `g${Math.random()}@x.com`, encryptedRefreshToken: encrypt("rt"), scope: "business.manage" } });
   const client = await db.client.create({ data: { agencyId: agency.id, name: "Native South", slug: `ns-${Math.random()}` } });
   const [locId] = await onboarding.attachLocations(client.id, client.name, [
-    { name: `locations/9${Math.floor(Math.random() * 1e6)}`, title: "Native South · Jubilee Hills", address: "Road 36, Jubilee Hills, Hyderabad", accountName: "accounts/1", accountDisplayName: "TRONX", connectionId: conn.id, googleEmail: conn.googleEmail, placeId: "ChIJtest" },
+    { name: `locations/9${Math.floor(Math.random() * 1e6)}`, title: "Native South · Jubilee Hills", address: "Road 36, Jubilee Hills, Hyderabad", accountName: "accounts/1", accountDisplayName: "TRONX", connectionId: conn.id, googleEmail: conn.googleEmail, placeId: "ChIJtest", primaryCategory: "categories/gcid:south_indian_restaurant", primaryCategoryName: "South Indian restaurant" },
   ], { ...onboarding.defaultReplySettings(client.name), autoReply });
   return { agency, client, locId };
 }
@@ -109,24 +109,27 @@ describe("live sync (mocked Google API)", () => {
   it("export hides passwords unless created/reset in that export", async () => {
     reviewPages = [[]];
     const { agency, client } = await setup(false);
+    const col = (h: string) => (exporter.EXPORT_HEADERS as readonly string[]).indexOf(h);
     let rows = await exporter.buildExportRows(agency.id);
     expect(rows).toHaveLength(1);
-    expect(rows[0][0]).toBe("Native South");
-    expect(rows[0][2]).toBe("1"); // GBP account id
-    expect(rows[0][4]).toBe("ChIJtest");
-    expect(rows[0][5]).toContain("place_id:ChIJtest");
-    expect(rows[0][7]).toBe(""); // no login yet
-    expect(rows[0][10]).toBe("OFF");
+    expect(rows[0][col("Client")]).toBe("Native South");
+    expect(rows[0][col("GBP Account ID")]).toBe("1"); // GBP account id
+    expect(rows[0][col("Place ID")]).toBe("ChIJtest");
+    expect(rows[0][col("Maps link")]).toContain("place_id:ChIJtest");
+    expect(rows[0][col("Login email")]).toBe(""); // no login yet
+    expect(rows[0][col("Auto-reply status")]).toBe("OFF");
     expect(rows[0].length).toBe(exporter.EXPORT_HEADERS.length);
     rows = await exporter.buildExportRows(agency.id, { createMissing: true });
-    expect(rows[0][7]).toMatch(/^ns-[\d.]+@tronx-orm$/);
-    expect(rows[0][8].length).toBeGreaterThanOrEqual(14);
+    expect(rows[0][col("Login email")]).toMatch(/^ns-[\d.]+@tronx-orm$/);
+    expect(rows[0][col("Password")].length).toBeGreaterThanOrEqual(14);
     const user = await db.user.findFirstOrThrow({ where: { clientId: client.id } });
     expect(user.passwordHash).toMatch(/^\$2[aby]\$/);
     rows = await exporter.buildExportRows(agency.id);
-    expect(rows[0][8]).toBe(exporter.PASSWORD_HIDDEN);
+    expect(rows[0][col("Password")]).toBe(exporter.PASSWORD_HIDDEN);
     rows = await exporter.buildExportRows(agency.id, { resetAll: true });
-    expect(rows[0][8]).not.toBe(exporter.PASSWORD_HIDDEN);
+    expect(rows[0][col("Password")]).not.toBe(exporter.PASSWORD_HIDDEN);
+    expect(rows[0][col("Portal URL")]).toMatch(/\/p\/ns-[\d.]+$/);
+    expect(rows[0][col("Category")]).toBe("Restaurant");
     const buf = await exporter.buildClientsExport(agency.id);
     expect(buf.subarray(0, 2).toString()).toBe("PK"); // xlsx zip
   });

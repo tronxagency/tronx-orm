@@ -96,13 +96,13 @@ export class GoogleGbpClient implements GbpClient {
   async listLocations(accountName: string): Promise<GbpLocation[]> {
     const out: GbpLocation[] = [];
     let pageToken = "";
-    type Raw = { name: string; title: string; storeCode?: string; storefrontAddress?: Parameters<typeof formatAddress>[0]; metadata?: { mapsUri?: string; placeId?: string } };
+    type Raw = { name: string; title: string; storeCode?: string; storefrontAddress?: Parameters<typeof formatAddress>[0]; metadata?: { mapsUri?: string; placeId?: string }; categories?: { primaryCategory?: { name?: string; displayName?: string } } };
     do {
       const r = await this.call<{ locations?: Raw[]; nextPageToken?: string }>(
-        `${INFO_API}/${accountName}/locations?readMask=name,title,storeCode,storefrontAddress,metadata&pageSize=100${pageToken ? `&pageToken=${pageToken}` : ""}`,
+        `${INFO_API}/${accountName}/locations?readMask=name,title,storeCode,storefrontAddress,metadata,categories&pageSize=100${pageToken ? `&pageToken=${pageToken}` : ""}`,
       );
       for (const l of r.locations ?? [])
-        out.push({ name: l.name, title: l.title, storeCode: l.storeCode, address: formatAddress(l.storefrontAddress), mapsUri: l.metadata?.mapsUri, placeId: l.metadata?.placeId });
+        out.push({ name: l.name, title: l.title, storeCode: l.storeCode, address: formatAddress(l.storefrontAddress), mapsUri: l.metadata?.mapsUri, placeId: l.metadata?.placeId, primaryCategory: l.categories?.primaryCategory?.name, primaryCategoryName: l.categories?.primaryCategory?.displayName });
       pageToken = r.nextPageToken ?? "";
     } while (pageToken);
     return out;

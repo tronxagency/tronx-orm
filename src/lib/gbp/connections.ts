@@ -43,7 +43,7 @@ export async function refreshConnectionLocations(connectionId: string): Promise<
     for (const l of out) {
       await db.location.updateMany({
         where: { googleLocationName: l.name, client: { agencyId: conn.agencyId } },
-        data: { title: l.title, address: l.address ?? null, mapsUri: l.mapsUri ?? null, placeId: l.placeId ?? null, googleAccountName: l.accountName, accountDisplayName: l.accountDisplayName, connectionId: conn.id },
+        data: { title: l.title, address: l.address ?? null, mapsUri: l.mapsUri ?? null, placeId: l.placeId ?? null, googleAccountName: l.accountName, accountDisplayName: l.accountDisplayName, connectionId: conn.id, primaryCategory: l.primaryCategory ?? null, primaryCategoryName: l.primaryCategoryName ?? null },
       });
     }
     return out;
