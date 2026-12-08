@@ -18,12 +18,14 @@ export const isCategory = (v: unknown): v is Category => typeof v === "string" &
 
 // Ordered: first match wins (more specific first).
 const RULES: [Category, RegExp][] = [
+  // Not covered by a portal category (keeps them out of e.g. Retail via "shop").
+  ["Other", /auto repair|car dealer|car repair|motors|vehicle|pilates|yoga|fitness|gym\b|sports club|pickleball|software|cleaning products/],
   ["Brewery", /brew(ery|pub|ing)|microbrew|craft beer|taproom/],
   ["Bar/Pub", /\b(bar|pub|lounge|night ?club|cocktail|wine bar|sports bar|tavern)\b|_bar\b|^bar_|:bar\b|night_club|cocktail_bar|lounge/],
   ["Cafe", /caf[eé]|coffee|bakery|patisserie|tea house|dessert|cake|matcha|sourdough|juice/],
-  ["Hospital/Clinic", /hospital|clinic|medical|doctor|physician|surgeon|surgery|health|dental|dentist|pediatric|gynec|urolog|neuro|nephro|gastro|pulmon|critical care|diagnostic|pharmacy|aesthetic|dermatolog|wellness centre|wellness center/],
-  ["Salon", /salon|spa\b|beauty|barber|hair|unisex|makeup|nail|grooming|pilates|yoga|fitness|gym/],
-  ["Hotel/Resort", /hotel|resort|lodge|motel|guest ?house|homestay|farm ?house|beach resort|villa|inn\b/],
+  ["Hospital/Clinic", /hospital|clinic|medical|doctor|physician|surgeon|surgery|health|dental|dentist|pediatric|gynec|urolog|neuro|nephro|gastro|pulmon|critical care|diagnostic|pharmacy|emergency|aesthetic|dermatolog|wellness centre|wellness center/],
+  ["Salon", /salon|spa\b|beauty|barber|hair|unisex|makeup|nail|grooming|parlou?r/],
+  ["Hotel/Resort", /hotel|resort|lodge|motel|guest ?house|homestay|farm ?(house|stay)|beach resort|villa|inn\b/],
   ["Event venue", /banquet|convention|event|wedding|function hall|venue|caterer|catering|party hall/],
   ["Shopping Mall", /shopping (mall|center|centre)|shopping_mall|family mall|\bmall\b|department store|hypermarket|supermarket/],
   ["Retail/Jewellery/Textiles", /jewel|gold|diamond|silk|saree|sari|textile|cloth|apparel|fashion|boutique|garment|store|shop|showroom|retail/],

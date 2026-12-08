@@ -86,3 +86,13 @@ describe("monthly trend", () => {
     expect(t[1]).toMatchObject({ month: "2026-12", count: 1, avgRating: 5, replyRate: 100, positive: 1 });
   });
 });
+
+describe("category edge cases", () => {
+  it("keeps non-portal businesses in Other", () => {
+    expect(categoryFromGbp("gcid:auto_repair_shop", "Auto repair shop")).toBe("Other");
+    expect(categoryFromGbp("gcid:pilates_studio", "Pilates studio")).toBe("Other");
+    expect(categoryFromGbp("gcid:emergency_care_service", "Emergency care service")).toBe("Hospital/Clinic");
+    expect(categoryFromGbp("gcid:farm_stay", "Farm Stay")).toBe("Hotel/Resort");
+    expect(categoryFromGbp("gcid:beauty_parlour", "Beauty Parlour")).toBe("Salon");
+  });
+});
