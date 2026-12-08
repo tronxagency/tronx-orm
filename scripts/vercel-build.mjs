@@ -16,7 +16,8 @@ if (url.startsWith("postgres")) {
   if (process.env.DEMO_MODE === "true") run("npx tsx prisma/seed.ts --if-empty");
 } else {
   console.log("▶ No Postgres DATABASE_URL — building DEMO-ONLY SQLite snapshot");
-  const demo = { DATABASE_URL: "file:./prisma/demo.db" };
+  // VERCEL="" so src/lib/db.ts writes to prisma/demo.db (not the runtime /tmp copy)
+  const demo = { DATABASE_URL: "file:./prisma/demo.db", VERCEL: "" };
   run("npx prisma generate", demo);
   run("npx prisma db push", demo);
   run("npx tsx prisma/seed.ts", demo);
