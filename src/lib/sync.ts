@@ -30,7 +30,7 @@ export function ruleInputFor(loc: { title: string; client: { name: string }; rul
  * first run) and score them. READ-ONLY toward Google unless the location's rule has
  * auto-reply explicitly ON — only then are replies drafted/posted.
  */
-export async function syncLocation(locationId: string): Promise<SyncStats> {
+export async function syncLocation(locationId: string, opts: { maxPages?: number } = {}): Promise<SyncStats> {
   const loc = await db.location.findUniqueOrThrow({
     where: { id: locationId },
     include: { connection: true, rule: true, client: true },
@@ -40,7 +40,8 @@ export async function syncLocation(locationId: string): Promise<SyncStats> {
     const gbp = gbpClientFor(loc);
     // Incremental: re-read a 2-day overlap so edited reviews/replies are picked up.
     const since = loc.reviewsSyncedThrough ? new Date(loc.reviewsSyncedThrough.getTime() - 2 * 86_400_000) : null;
-    const reviews = await gbp.listReviews(loc.googleAccountName, loc.googleLocationName, { since });
+    let totals: { total?: number; avg?: number } = {};
+    const reviews = await gbp.listReviews(loc.googleAccountName, loc.googleLocationName, { since, maxPages: opts.maxPages, onTotals: (t) => (totals = t) });
     stats.fetched = reviews.length;
 
     // Bulk path: one query for what we already have, createMany for new reviews, updates only for changed ones.
@@ -102,7 +103,7 @@ export async function syncLocation(locationId: string): Promise<SyncStats> {
       stats.queued = res.queued;
     }
     const newest = reviews.reduce<Date | null>((m, r) => (!m || r.updateTime > m ? r.updateTime : m), loc.reviewsSyncedThrough ?? null);
-    await db.location.update({ where: { id: loc.id }, data: { lastSyncedAt: new Date(), lastSyncError: null, reviewsSyncedThrough: newest } });
+    await db.location.update({ where: { id: loc.id }, data: { lastSyncedAt: new Date(), lastSyncError: null, reviewsSyncedThrough: newest, ...(totals.total != null ? { googleTotalReviews: totals.total } : {}), ...(totals.avg != null ? { googleAvgRating: totals.avg } : {}) } });
     if (loc.connectionId) await db.googleConnection.update({ where: { id: loc.connectionId }, data: { lastSyncedAt: new Date() } });
   } catch (err) {
     stats.error = err instanceof Error ? err.message : String(err);

@@ -112,7 +112,7 @@ export class GoogleGbpClient implements GbpClient {
    * v4 reviews, newest-updated first, following nextPageToken. With `since`
    * (incremental sync) paging stops once a page reaches reviews older than it.
    */
-  async listReviews(accountName: string, locationName: string, opts: { since?: Date | null; maxPages?: number } = {}): Promise<GbpReview[]> {
+  async listReviews(accountName: string, locationName: string, opts: { since?: Date | null; maxPages?: number; onTotals?: (t: { total?: number; avg?: number }) => void } = {}): Promise<GbpReview[]> {
     const maxPages = opts.maxPages ?? 100;
     type Raw = {
       name: string;
@@ -127,9 +127,10 @@ export class GoogleGbpClient implements GbpClient {
     let pageToken = "";
     let pages = 0;
     do {
-      const r = await this.call<{ reviews?: Raw[]; nextPageToken?: string }>(
+      const r = await this.call<{ reviews?: Raw[]; nextPageToken?: string; totalReviewCount?: number; averageRating?: number }>(
         `${V4_API}/${accountName}/${locationName}/reviews?pageSize=50&orderBy=updateTime%20desc${pageToken ? `&pageToken=${pageToken}` : ""}`,
       );
+      if (pages === 0) opts.onTotals?.({ total: r.totalReviewCount, avg: r.averageRating });
       for (const x of r.reviews ?? []) {
         out.push({
           name: x.name,

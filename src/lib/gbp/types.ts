@@ -29,7 +29,7 @@ export interface GbpReview {
 export interface GbpClient {
   listAccounts(): Promise<GbpAccount[]>;
   listLocations(accountName: string): Promise<GbpLocation[]>;
-  listReviews(accountName: string, locationName: string, opts?: { since?: Date | null; maxPages?: number }): Promise<GbpReview[]>;
+  listReviews(accountName: string, locationName: string, opts?: { since?: Date | null; maxPages?: number; onTotals?: (t: { total?: number; avg?: number }) => void }): Promise<GbpReview[]>;
   updateReply(reviewName: string, comment: string): Promise<{ comment: string; updateTime: Date }>;
   deleteReply(reviewName: string): Promise<void>;
 }

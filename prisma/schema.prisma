@@ -115,6 +115,9 @@ model Location {
   /// Newest review updateTime seen; incremental syncs stop paging once older
   reviewsSyncedThrough DateTime?
   lastSyncError    String?
+  /// Google-reported totals (v4 totalReviewCount / averageRating) at last sync
+  googleTotalReviews Int?
+  googleAvgRating    Float?
   createdAt        DateTime          @default(now())
   reviews          Review[]
   rule             AutomationRule?
