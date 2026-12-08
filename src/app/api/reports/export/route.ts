@@ -21,10 +21,10 @@ export async function GET(req: NextRequest) {
   if (clientParam === "all") {
     if (user.role === "CLIENT") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     const clients = await db.client.findMany({ where: clientScope(user), orderBy: { name: "asc" } });
-    const rows: unknown[][] = [["Client", "Reviews", "Avg rating", "Response rate %", "Avg response hours", "Unreplied", "Positive %", "Negative %", "Suspected fake", "Demo data"]];
+    const rows: unknown[][] = [["Client", "Reviews", "Avg rating", "Response rate %", "Avg response hours", "Unreplied", "Positive %", "Negative %", "Suspected fake"]];
     for (const c of clients) {
       const { analytics: a } = await clientReport(c.id, from, to);
-      rows.push([c.name, a.total, a.avgRating, a.responseRate, a.avgResponseHours ?? "", a.unreplied, a.positivePct, a.negativePct, a.suspected, c.isDemo ? "yes" : "no"]);
+      rows.push([c.name, a.total, a.avgRating, a.responseRate, a.avgResponseHours ?? "", a.unreplied, a.positivePct, a.negativePct, a.suspected]);
     }
     csv = toCsv(rows);
     name = `tronx-orm-summary-${month}.csv`;
@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
     if (!client) return NextResponse.json({ error: "Not found" }, { status: 404 });
     const { reviews, analytics: a } = await clientReport(client.id, from, to);
     const header = [
-      ["TronX ORM monthly report", client.name, month, client.isDemo ? "DEMO DATA" : ""],
+      ["TronX ORM monthly report", client.name, month],
       ["Reviews", a.total, "Avg rating", a.avgRating, "Response rate %", a.responseRate, "Avg response hours", a.avgResponseHours ?? ""],
       [],
       ["Date (UTC)", "Location", "Reviewer", "Rating", "Comment", "Sentiment", "Reply status", "Reply", "Replied at (UTC)", "Suspected fake"],

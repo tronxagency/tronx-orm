@@ -2,7 +2,6 @@ import { LogOut } from "lucide-react";
 import { Sidebar } from "@/components/sidebar";
 import { ThemeToggle } from "@/components/theme";
 import { db } from "@/lib/db";
-import { DEMO_MODE } from "@/lib/env";
 import { clientScope, requireUser } from "@/lib/session";
 import Link from "next/link";
 import { signOutAction } from "../actions";
@@ -11,10 +10,9 @@ import { exitViewAsAction } from "../admin-actions";
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const user = await requireUser();
   const scope = { location: { client: clientScope(user) } };
-  const [inbox, flags, demoClients] = await Promise.all([
+  const [inbox, flags] = await Promise.all([
     db.review.count({ where: { ...scope, replyStatus: { in: ["PENDING_APPROVAL", "NONE", "FAILED"] } } }),
     db.review.count({ where: { ...scope, flagStatus: "SUSPECTED" } }),
-    db.client.count({ where: { ...clientScope(user), isDemo: true } }),
   ]);
   return (
     <div className="flex min-h-screen flex-col lg:flex-row">
@@ -25,11 +23,6 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             <span>Viewing as client: {user.client?.name} (read-only, exactly what they see)</span>
             <button className="rounded bg-white/20 px-2 py-0.5 hover:bg-white/30">Exit client view</button>
           </form>
-        )}
-        {(DEMO_MODE || demoClients > 0) && (
-          <div className="no-print bg-amber-100 px-4 py-1.5 text-center text-xs font-medium text-amber-900 dark:bg-amber-500/15 dark:text-amber-200">
-            Demo mode: reviews shown for demo clients are sample data, not real Google reviews. Nothing is posted to Google for demo locations.
-          </div>
         )}
         <header className="no-print flex items-center justify-end gap-2 border-b border-zinc-200 bg-white/70 px-4 py-2 backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/70">
           <span className="mr-auto truncate text-sm text-zinc-500">

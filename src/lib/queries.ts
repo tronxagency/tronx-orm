@@ -25,7 +25,7 @@ export function reviewWhere(user: CurrentUser, f: ReviewFilter) {
   };
 }
 
-export async function loadReviews(user: CurrentUser, f: ReviewFilter): Promise<(AReview & { locationId: string; draftReply: string | null; replyText: string | null; fakeReasons: string | null; fakeScore: number; isDemo: boolean })[]> {
+export async function loadReviews(user: CurrentUser, f: ReviewFilter): Promise<(AReview & { locationId: string; draftReply: string | null; replyText: string | null; fakeReasons: string | null; fakeScore: number})[]> {
   // CLIENT users can never widen scope beyond their own client.
   return db.review.findMany({
     where: reviewWhere(user, f),

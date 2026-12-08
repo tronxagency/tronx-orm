@@ -22,11 +22,6 @@ export function Stars({ rating, size = 14 }: { rating: number; size?: number }) 
   );
 }
 
-export function DemoBadge({ show = true }: { show?: boolean }) {
-  if (!show) return null;
-  return <span className="badge bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">Demo data</span>;
-}
-
 const STATUS: Record<string, string> = {
   POSTED: "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300",
   PENDING_APPROVAL: "bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300",

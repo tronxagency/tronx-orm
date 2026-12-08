@@ -2,7 +2,7 @@ import NextAuth from "next-auth";
 import Google from "next-auth/providers/google";
 import Credentials from "next-auth/providers/credentials";
 import { db } from "@/lib/db";
-import { DEMO_MODE, GOOGLE_CONFIGURED } from "@/lib/env";
+import { GOOGLE_CONFIGURED } from "@/lib/env";
 import { afterFailure, isLocked, normalizeLogin, verifyPassword } from "@/lib/passwords";
 
 // Fixed hash so unknown logins cost the same time as wrong passwords (no user enumeration by timing).
@@ -32,8 +32,8 @@ providers.push(
       const login = normalizeLogin(String(creds?.email ?? ""));
       const password = String(creds?.password ?? "");
       if (!login || !password) return null;
-      const user = await db.user.findUnique({ where: { email: login } });
-      if (!user || !user.passwordHash || user.disabled) {
+      const user = await db.user.findUnique({ where: { email: login }, include: { client: true } });
+      if (!user || !user.passwordHash || user.disabled || user.client?.status === "DISABLED") {
         await verifyPassword(password, DUMMY_HASH).catch(() => false);
         return null;
       }
@@ -48,19 +48,6 @@ providers.push(
   }),
 );
 if (GOOGLE_CONFIGURED) providers.push(Google({ authorization: { params: { prompt: "select_account" } } }));
-if (DEMO_MODE)
-  providers.push(
-    Credentials({
-      id: "demo",
-      name: "Demo",
-      credentials: { as: { label: "Sign in as", type: "text" } },
-      async authorize(creds) {
-        const email = creds?.as === "client" ? "client.demo@tronx.agency" : "demo@tronx.agency";
-        const user = await db.user.findUnique({ where: { email } });
-        return user ? { id: user.id, email: user.email, name: user.name } : null;
-      },
-    }),
-  );
 
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
@@ -80,7 +67,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         return true;
       }
       // First ever user, or an allow-listed owner email, becomes an OWNER.
-      const count = await db.user.count({ where: { isDemo: false, role: "OWNER" } });
+      const count = await db.user.count({ where: { role: "OWNER" } });
       if (ownerEmails.includes(email) || (count === 0 && ownerEmails.length === 0)) {
         const agency = await defaultAgency();
         await db.user.create({ data: { email, name: user.name, image: user.image, role: "OWNER", agencyId: agency.id, lastLogin: new Date() } });

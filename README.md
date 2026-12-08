@@ -3,7 +3,7 @@
 Online Reputation Management SaaS for **TRONX — TronX Ai Smart Consultancy** (Hyderabad).
 One place to connect every client's Google Business Profile, answer reviews with AI drafts that follow the TRONX house rules, automate replies per location, flag suspected fake reviews, and build any number of custom analytics dashboards and client reports.
 
-> **Demo mode:** with `DEMO_MODE=true` the app runs fully on seeded sample data (8 TRONX client names, ~800 fictional reviews). Everything demo is labelled **"Demo data"** and nothing is ever posted to Google for demo locations.
+> **Live only:** every client, location and review comes from the real Google Business Profile API. There is no demo mode or sample data.
 
 ## Features
 
@@ -24,7 +24,7 @@ One place to connect every client's Google Business Profile, answer reviews with
 
 ## Tech
 
-Next.js 16 (App Router, TypeScript) · Tailwind CSS 4 · Prisma 7 (SQLite locally, Postgres in production via driver adapters) · Auth.js v5 (Google + demo credentials) · Vercel AI SDK · Recharts · Vitest.
+Next.js 16 (App Router, TypeScript) · Tailwind CSS 4 · Prisma 7 (SQLite locally, Postgres in production via driver adapters) · Auth.js v5 (Google + email/password) · Vercel AI SDK · Recharts · Vitest.
 
 ```
 src/
@@ -34,7 +34,7 @@ src/
   app/api/google/*       per-client Google connect OAuth flow
   app/api/reports/export monthly CSV
   app/actions.ts         server actions (all scoped by role/agency/client)
-  lib/gbp/               Google Business Profile service layer (google.ts = real API, mock.ts = demo)
+  lib/gbp/               Google Business Profile service layer (google.ts = real API; connections.ts = live location list)
   lib/reply-rules.ts     house rules: prompt, validator, template fallback
   lib/fake-review.ts     fake-review heuristics
   lib/sync.ts            sync → score → apply rules → post
@@ -42,19 +42,19 @@ prisma/schema.prisma, prisma/seed.ts
 tests/                   unit tests (reply rules, fake heuristics, sentiment)
 ```
 
-## Run locally (demo mode)
+## Run locally
 
 ```bash
 npm install
 cp .env.example .env
-# fill AUTH_SECRET (npx auth secret) and TOKEN_ENCRYPTION_KEY (openssl rand -hex 32); keep DEMO_MODE="true"
-npm run db:setup      # generate client, create SQLite db, seed demo data
+# fill AUTH_SECRET (npx auth secret) and TOKEN_ENCRYPTION_KEY (openssl rand -hex 32)
+npm run db:setup      # generate client, create SQLite db, bootstrap agency + admin (no sample data)
 npm run dev           # http://localhost:3000 → "Enter as agency owner" or "Enter as client"
 ```
 
 Checks: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
 
-Re-seeding (`npm run db:seed`) wipes and recreates the demo agency.
+`npm run db:seed` is idempotent: it only creates the agency, owner(s) and admin login if missing.
 
 ## Environment variables
 
@@ -71,7 +71,7 @@ See [`.env.example`](.env.example).
 | `AI_GATEWAY_API_KEY` or `OPENAI_API_KEY` | optional | AI drafts; template fallback without it |
 | `AI_MODEL` | optional | default `openai/gpt-4o-mini` |
 | `CRON_SECRET` | prod | Protects `/api/cron/sync` (Vercel Cron sends it as a Bearer token) |
-| `DEMO_MODE` | optional | `true` enables demo login + sample data; set `false` in production |
+| `ADMIN_LOGIN_EMAIL` / `ADMIN_PASSWORD_HASH_B64` | yes | email/password agency admin (bcrypt hash only) |
 
 ## Google Cloud + Business Profile API setup
 
@@ -101,9 +101,8 @@ See [`.env.example`](.env.example).
    ```bash
    npm run db:use-postgres
    DATABASE_URL="postgres://…" npx prisma db push       # creates tables
-   DATABASE_URL="postgres://…" npm run db:seed          # optional: demo data
    ```
-3. Import the repo into Vercel (or `vercel link && vercel deploy`). Set env vars: `DATABASE_URL`, `AUTH_SECRET`, `AUTH_URL=https://<domain>`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `AGENCY_OWNER_EMAILS`, `TOKEN_ENCRYPTION_KEY`, `CRON_SECRET`, an AI key (optional) and `DEMO_MODE` (`false` for live clients).
+3. Import the repo into Vercel (or `vercel link && vercel deploy`). Set env vars: `DATABASE_URL`, `AUTH_SECRET`, `AUTH_URL=https://<domain>`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `AGENCY_OWNER_EMAILS`, `TOKEN_ENCRYPTION_KEY`, `CRON_SECRET`, an AI key (optional), `ADMIN_LOGIN_EMAIL`, `ADMIN_PASSWORD_HASH_B64`.
 4. Add the production redirect URIs to the Google OAuth client (step 5 above).
 5. `vercel.json` schedules `/api/cron/sync` daily at **05:11 UTC (10:41 IST)**. Vercel Hobby allows daily crons; use Pro for more frequent runs.
 
@@ -120,3 +119,12 @@ SQLite can't be used on Vercel because the filesystem is read-only. Use Postgres
 ## Roadmap ideas
 
 Google Pub/Sub review notifications (real-time instead of a daily cron), Places API competitor sync, scheduled email reports, white-label client portal domains, WhatsApp alerts for 1–2★ reviews.
+
+## Admin onboarding (live)
+
+1. **Admin → Connect Google account** (`/api/google/connect`) and sign in with the Google login that manages the Business Profiles. The app stores an encrypted refresh token on the agency and pulls accounts → locations.
+2. **Onboard new client** (`/admin/onboard`): details → pick GBP location(s) (live list, searchable) → reply settings → optional client login (password shown once, never emailed).
+3. Or **Import all locations**: one client per unassigned location.
+4. **Safety:** auto-reply defaults to OFF everywhere. Imports and syncs only *read* reviews; replies are drafted/posted only for locations whose auto-reply is switched on.
+5. Sync: daily 10:41 IST cron (incremental, v4 reviews with pagination) plus **Sync now** / **Re-sync**.
+6. **Export clients & logins (XLSX)**: passwords only for logins created or reset in that export.

@@ -44,7 +44,6 @@ function formatAddress(a?: { addressLines?: string[]; locality?: string; adminis
 }
 
 export class GoogleGbpClient implements GbpClient {
-  readonly mode = "google" as const;
   private token?: { accessToken: string; expiresAt: number };
 
   constructor(private encryptedRefreshToken: string) {}
@@ -90,19 +89,24 @@ export class GoogleGbpClient implements GbpClient {
   async listLocations(accountName: string): Promise<GbpLocation[]> {
     const out: GbpLocation[] = [];
     let pageToken = "";
-    type Raw = { name: string; title: string; storefrontAddress?: Parameters<typeof formatAddress>[0]; metadata?: { mapsUri?: string } };
+    type Raw = { name: string; title: string; storeCode?: string; storefrontAddress?: Parameters<typeof formatAddress>[0]; metadata?: { mapsUri?: string; placeId?: string } };
     do {
       const r = await this.call<{ locations?: Raw[]; nextPageToken?: string }>(
-        `${INFO_API}/${accountName}/locations?readMask=name,title,storefrontAddress,metadata&pageSize=100${pageToken ? `&pageToken=${pageToken}` : ""}`,
+        `${INFO_API}/${accountName}/locations?readMask=name,title,storeCode,storefrontAddress,metadata&pageSize=100${pageToken ? `&pageToken=${pageToken}` : ""}`,
       );
       for (const l of r.locations ?? [])
-        out.push({ name: l.name, title: l.title, address: formatAddress(l.storefrontAddress), mapsUri: l.metadata?.mapsUri });
+        out.push({ name: l.name, title: l.title, storeCode: l.storeCode, address: formatAddress(l.storefrontAddress), mapsUri: l.metadata?.mapsUri, placeId: l.metadata?.placeId });
       pageToken = r.nextPageToken ?? "";
     } while (pageToken);
     return out;
   }
 
-  async listReviews(accountName: string, locationName: string, maxPages = 10): Promise<GbpReview[]> {
+  /**
+   * v4 reviews, newest-updated first, following nextPageToken. With `since`
+   * (incremental sync) paging stops once a page reaches reviews older than it.
+   */
+  async listReviews(accountName: string, locationName: string, opts: { since?: Date | null; maxPages?: number } = {}): Promise<GbpReview[]> {
+    const maxPages = opts.maxPages ?? 100;
     type Raw = {
       name: string;
       reviewer?: { displayName?: string; profilePhotoUrl?: string; isAnonymous?: boolean };
@@ -134,6 +138,8 @@ export class GoogleGbpClient implements GbpClient {
       }
       pageToken = r.nextPageToken ?? "";
       pages++;
+      const oldest = out.at(-1)?.updateTime;
+      if (opts.since && oldest && oldest < opts.since) break;
     } while (pageToken && pages < maxPages);
     return out;
   }

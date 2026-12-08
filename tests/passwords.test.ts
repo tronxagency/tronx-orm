@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { afterFailure, generatePassword, hashPassword, isLocked, validateNewPassword, verifyPassword, MAX_FAILED_ATTEMPTS } from "../src/lib/passwords";
 import { matchClient, parseCsv, rowsFromTable } from "../src/lib/login-import";
-import { parseSeed } from "../src/lib/client-logins-seed";
 
 describe("passwords", () => {
   it("hashes with bcrypt and verifies", async () => {
@@ -57,15 +56,5 @@ describe("login import", () => {
     expect(matchClient("oktober - the brewery", c)?.id).toBe("1");
     expect(matchClient("24roots", c)?.id).toBe("2");
     expect(matchClient("nope", c)).toBeUndefined();
-  });
-});
-
-describe("login seed", () => {
-  it("accepts only bcrypt hashes, JSON or base64", () => {
-    const e = [{ client: "A", login: "a@x", passwordHash: "$2b$10$abcdefghijklmnopqrstuv" }, { client: "B", login: "b@x", passwordHash: "plain" }];
-    expect(parseSeed(JSON.stringify(e))).toHaveLength(1);
-    expect(parseSeed(Buffer.from(JSON.stringify(e)).toString("base64"))).toHaveLength(1);
-    expect(parseSeed("garbage")).toEqual([]);
-    expect(parseSeed(undefined)).toEqual([]);
   });
 });

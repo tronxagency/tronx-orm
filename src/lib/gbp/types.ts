@@ -8,8 +8,10 @@ export interface GbpAccount {
 export interface GbpLocation {
   name: string; // locations/{locationId}
   title: string;
+  storeCode?: string;
   address?: string;
   mapsUri?: string;
+  placeId?: string;
 }
 
 export interface GbpReview {
@@ -22,15 +24,12 @@ export interface GbpReview {
   createTime: Date;
   updateTime: Date;
   reply?: { comment: string; updateTime: Date };
-  /** Not provided by the Google API; only demo data fills this. */
-  reviewerReviewCount?: number;
 }
 
 export interface GbpClient {
-  readonly mode: "google" | "demo";
   listAccounts(): Promise<GbpAccount[]>;
   listLocations(accountName: string): Promise<GbpLocation[]>;
-  listReviews(accountName: string, locationName: string): Promise<GbpReview[]>;
+  listReviews(accountName: string, locationName: string, opts?: { since?: Date | null; maxPages?: number }): Promise<GbpReview[]>;
   updateReply(reviewName: string, comment: string): Promise<{ comment: string; updateTime: Date }>;
   deleteReply(reviewName: string): Promise<void>;
 }
@@ -43,3 +42,12 @@ export const STAR_MAP: Record<string, number> = {
   FOUR: 4,
   FIVE: 5,
 };
+
+/** "accounts/123" → "123", "locations/456" → "456" */
+export const resourceId = (name: string | null | undefined) => (name ?? "").split("/").pop() ?? "";
+
+export function mapsLink(loc: { mapsUri?: string | null; placeId?: string | null }) {
+  if (loc.mapsUri) return loc.mapsUri;
+  if (loc.placeId) return `https://www.google.com/maps/place/?q=place_id:${loc.placeId}`;
+  return "";
+}

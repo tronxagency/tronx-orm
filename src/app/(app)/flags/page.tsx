@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { DemoBadge, Empty, PageHeader, Stars } from "@/components/ui";
+import { Empty, PageHeader, Stars } from "@/components/ui";
 import { FlagButtons } from "@/components/flag-buttons";
 import { db } from "@/lib/db";
 import { canEdit, clientScope, requireUser } from "@/lib/session";
@@ -54,7 +54,6 @@ export default async function Flags({ searchParams }: PageProps<"/flags">) {
                   <td>
                     <div className="font-medium">{r.reviewerName}</div>
                     <div className="text-xs text-zinc-500">{fmtDate(r.createTime)}</div>
-                    <DemoBadge show={r.isDemo} />
                   </td>
                   <td>
                     <Stars rating={r.rating} size={12} />

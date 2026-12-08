@@ -1,8 +1,7 @@
 import Link from "next/link";
-import { DemoBadge, PageHeader, Stars } from "@/components/ui";
+import { PageHeader, Stars } from "@/components/ui";
 import { db } from "@/lib/db";
 import { canEdit, clientScope, requireUser } from "@/lib/session";
-import { createClientAction } from "../../actions";
 
 export const metadata = { title: "Clients" };
 
@@ -11,31 +10,16 @@ export default async function Clients() {
   const clients = await db.client.findMany({
     where: clientScope(user),
     orderBy: { name: "asc" },
-    include: { locations: { include: { reviews: { select: { rating: true, replyStatus: true } } } }, connections: true },
+    include: { locations: { include: { reviews: { select: { rating: true, replyStatus: true } } } } },
   });
   return (
     <>
-      <PageHeader title="Clients" subtitle="Each client is a workspace with its own Google accounts, locations, rules and reports." />
-      {canEdit(user) && (
-        <form action={createClientAction} className="card mb-6 flex flex-wrap items-end gap-3 p-4">
-          <div className="min-w-48 flex-1">
-            <label className="label">Client name</label>
-            <input name="name" required className="input" placeholder="e.g. New Cafe, Kondapur" />
-          </div>
-          <div className="min-w-40">
-            <label className="label">Industry</label>
-            <input name="industry" className="input" placeholder="Restaurant" />
-          </div>
-          <div className="min-w-32">
-            <label className="label">City</label>
-            <input name="city" className="input" defaultValue="Hyderabad" />
-          </div>
-          <div>
-            <label className="label">Colour</label>
-            <input name="color" type="color" defaultValue="#7c3aed" className="h-9 w-14 rounded-lg border border-zinc-300 dark:border-zinc-700" />
-          </div>
-          <button className="btn btn-primary">Add client</button>
-        </form>
+      <PageHeader title="Clients" subtitle="Each client is a workspace with its own Google Business Profile locations, rules and reports." />
+      {canEdit(user) && !user.viewingAs && (
+        <div className="mb-6 flex gap-2">
+          <Link href="/admin/onboard" className="btn btn-primary">Onboard new client</Link>
+          <Link href="/admin" className="btn">Admin panel</Link>
+        </div>
       )}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {clients.map((c) => {
@@ -49,7 +33,6 @@ export default async function Clients() {
                   <span className="h-3 w-3 rounded-full" style={{ background: c.color }} />
                   <h3 className="font-semibold">{c.name}</h3>
                 </div>
-                <DemoBadge show={c.isDemo} />
               </div>
               <p className="mt-1 text-sm text-zinc-500">
                 {[c.industry, c.city].filter(Boolean).join(" · ") || "—"}
@@ -59,8 +42,7 @@ export default async function Clients() {
                 <span className="text-sm tabular-nums">{avg ? avg.toFixed(2) : "—"}</span>
               </div>
               <div className="mt-2 text-xs text-zinc-500">
-                {c.locations.length} location{c.locations.length === 1 ? "" : "s"} · {reviews.length} reviews · {open} unreplied · {c.connections.length} Google account
-                {c.connections.length === 1 ? "" : "s"}
+                {c.locations.length} location{c.locations.length === 1 ? "" : "s"} · {reviews.length} reviews · {open} unreplied{c.status === "DISABLED" ? " · disabled" : ""}
               </div>
             </Link>
           );

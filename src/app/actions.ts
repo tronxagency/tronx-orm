@@ -15,9 +15,6 @@ import { signIn, signOut } from "@/auth";
 import { AuthError } from "next-auth";
 
 // ---------- auth ----------
-export async function demoSignInAction(formData: FormData) {
-  await signIn("demo", { as: String(formData.get("as") ?? "owner"), redirectTo: "/" });
-}
 export async function googleSignInAction() {
   await signIn("google", { redirectTo: "/" });
 }
@@ -143,35 +140,19 @@ export async function rotateShareTokenAction(clientId: string) {
   revalidatePath(`/clients/${clientId}`);
 }
 
-/** Adds a demo location to a client so the flow can be tried without Google. */
-export async function addDemoLocationAction(clientId: string) {
-  const user = await requireEditor();
-  const client = await db.client.findFirstOrThrow({ where: { id: clientId, agencyId: user.agencyId } });
-  const loc = await db.location.create({
-    data: {
-      clientId,
-      googleAccountName: "accounts/demo-tronx",
-      googleLocationName: `locations/demo-${client.slug}-${Date.now().toString(36)}`,
-      title: `${client.name} (demo location)`,
-      address: client.city ?? "Hyderabad",
-      isDemo: true,
-    },
-  });
-  await db.automationRule.create({ data: { locationId: loc.id, signOff: `Team ${client.name}` } });
-  await syncLocation(loc.id);
-  revalidatePath(`/clients/${clientId}`);
-}
-
 // ---------- automation rules ----------
 export async function updateRuleAction(formData: FormData) {
   const user = await requireEditor();
   const locationId = String(formData.get("locationId"));
   const loc = await db.location.findFirstOrThrow({ where: { id: locationId, client: clientScope(user) }, include: { client: true } });
-  const ratings = [1, 2, 3, 4, 5].filter((n) => formData.get(`auto_${n}`) === "on").join(",");
+  const replyRatings = [1, 2, 3, 4, 5].filter((n) => formData.get(`reply_${n}`) === "on").join(",") || "1,2,3,4,5";
+  // Admin form has no separate auto-post ratings: auto-post the same ratings that get replies.
+  const hasAutoFields = [1, 2, 3, 4, 5].some((n) => formData.has(`auto_${n}`)) || formData.get("autoFieldsPresent") === "1";
+  const ratings = hasAutoFields ? [1, 2, 3, 4, 5].filter((n) => formData.get(`auto_${n}`) === "on").join(",") : replyRatings;
   const data = {
     autoReply: formData.get("autoReply") === "on",
     autoPostRatings: ratings,
-    replyRatings: [1, 2, 3, 4, 5].filter((n) => formData.get(`reply_${n}`) === "on").join(",") || "1,2,3,4,5",
+    replyRatings,
     maxAgeDays: Math.max(0, Math.min(3650, Number(formData.get("maxAgeDays") ?? 30) || 0)),
     tone: z.enum(["friendly", "formal", "warm-elegant", "casual"]).parse(formData.get("tone")),
     signOff: z.string().min(2).max(80).parse(String(formData.get("signOff") ?? "").trim()),
@@ -181,6 +162,7 @@ export async function updateRuleAction(formData: FormData) {
   await db.automationRule.upsert({ where: { locationId }, create: { locationId, ...data }, update: data });
   await db.activity.create({ data: { agencyId: user.agencyId, clientId: loc.clientId, type: "RULE_UPDATED", message: `Automation updated for ${loc.title}` } });
   revalidatePath("/automation");
+  revalidatePath("/admin", "layout");
 }
 
 // ---------- dashboards ----------

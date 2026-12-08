@@ -1,6 +1,6 @@
 import type { clientReport } from "@/lib/report";
 import { fmtDate } from "@/lib/utils";
-import { DemoBadge, KpiCard, Logo, Stars } from "./ui";
+import { KpiCard, Logo, Stars } from "./ui";
 import { DistributionChart, RatingTrendChart } from "./charts";
 
 export function ReportView({ data, periodLabel }: { data: Awaited<ReturnType<typeof clientReport>>; periodLabel: string }) {
@@ -12,7 +12,7 @@ export function ReportView({ data, periodLabel }: { data: Awaited<ReturnType<typ
           <div className="text-xs uppercase tracking-wide text-zinc-500">Reputation report</div>
           <h1 className="text-2xl font-semibold">{client.name}</h1>
           <div className="flex items-center gap-2 text-sm text-zinc-500">
-            {periodLabel} <DemoBadge show={client.isDemo} />
+            {periodLabel}
           </div>
         </div>
         <Logo />

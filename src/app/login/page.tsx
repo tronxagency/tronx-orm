@@ -3,8 +3,8 @@ import { Bot, LineChart, ShieldCheck } from "lucide-react";
 import { Logo } from "@/components/ui";
 import { ThemeToggle } from "@/components/theme";
 import { currentUser } from "@/lib/session";
-import { DEMO_MODE, GOOGLE_CONFIGURED } from "@/lib/env";
-import { demoSignInAction, googleSignInAction, passwordSignInAction } from "../actions";
+import { GOOGLE_CONFIGURED } from "@/lib/env";
+import { googleSignInAction, passwordSignInAction } from "../actions";
 
 export const metadata = { title: "Sign in" };
 
@@ -68,19 +68,6 @@ export default async function Login({ searchParams }: PageProps<"/login">) {
             <p className="rounded-lg border border-dashed border-zinc-300 p-3 text-xs text-zinc-500 dark:border-zinc-700">
               Google sign-in isn&apos;t configured yet (set AUTH_GOOGLE_ID / AUTH_GOOGLE_SECRET).
             </p>
-          )}
-          {DEMO_MODE && (
-            <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-4 dark:border-amber-500/30 dark:bg-amber-500/10">
-              <p className="text-sm font-medium text-amber-900 dark:text-amber-200">Demo mode — sample data only</p>
-              <form action={demoSignInAction} className="flex gap-2">
-                <input type="hidden" name="as" value="owner" />
-                <button className="btn btn-primary flex-1">Enter as agency owner</button>
-              </form>
-              <form action={demoSignInAction} className="flex gap-2">
-                <input type="hidden" name="as" value="client" />
-                <button className="btn flex-1">Enter as client (read-only)</button>
-              </form>
-            </div>
           )}
         </div>
       </section>

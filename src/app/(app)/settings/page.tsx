@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/ui";
 import { db } from "@/lib/db";
-import { AI_CONFIGURED, DEMO_MODE, GOOGLE_CONFIGURED, appUrl } from "@/lib/env";
+import { AI_CONFIGURED, GOOGLE_CONFIGURED, appUrl } from "@/lib/env";
 import { requireUser } from "@/lib/session";
 import { fmtDate } from "@/lib/utils";
 import { inviteUserAction, removeUserAction } from "../../actions";
@@ -49,7 +49,6 @@ export default async function Settings() {
                 <tr key={u.id}>
                   <td>
                     {u.email}
-                    {u.isDemo && <span className="ml-1 text-xs text-amber-600">(demo)</span>}
                   </td>
                   <td>{u.role.toLowerCase()}</td>
                   <td>{u.client?.name ?? "—"}</td>
@@ -103,7 +102,6 @@ export default async function Settings() {
             <Check ok={!!process.env.TOKEN_ENCRYPTION_KEY} label="Token encryption key" hint="TOKEN_ENCRYPTION_KEY (32 bytes) encrypts refresh tokens" />
             <Check ok={AI_CONFIGURED} label="AI drafting" hint="AI_GATEWAY_API_KEY or OPENAI_API_KEY; falls back to house templates" />
             <Check ok={!!process.env.CRON_SECRET} label="Cron secret" hint="CRON_SECRET protects /api/cron/sync" />
-            <Check ok={!DEMO_MODE} label={DEMO_MODE ? "Demo mode is ON" : "Live mode"} hint="DEMO_MODE=true enables demo login + sample data" />
           </ul>
           <p className="mt-4 break-all text-xs text-zinc-500">OAuth redirect URIs: {appUrl()}/api/auth/callback/google and {appUrl()}/api/google/callback</p>
         </div>

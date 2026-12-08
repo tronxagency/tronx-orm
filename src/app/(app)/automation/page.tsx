@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { DemoBadge, PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/ui";
 import { db } from "@/lib/db";
 import { HOUSE_RULES } from "@/lib/reply-rules";
 import { canEdit, clientScope, requireUser } from "@/lib/session";
@@ -39,11 +39,11 @@ export default async function Automation() {
           return (
             <form key={l.id} action={updateRuleAction} className="card space-y-4">
               <input type="hidden" name="locationId" value={l.id} />
+              <input type="hidden" name="autoFieldsPresent" value="1" />
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className="h-3 w-3 rounded-full" style={{ background: l.client.color }} />
                   <h3 className="font-semibold">{l.title}</h3>
-                  <DemoBadge show={l.isDemo} />
                 </div>
                 <label className="flex items-center gap-2 text-sm font-medium">
                   <input type="checkbox" name="autoReply" defaultChecked={r?.autoReply ?? false} disabled={readOnly} /> Auto-reply on

@@ -2,21 +2,19 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import { SyncButton } from "@/components/sync-button";
-import { DemoBadge, PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/ui";
 import { db } from "@/lib/db";
-import { DEMO_MODE, GOOGLE_CONFIGURED, appUrl } from "@/lib/env";
+import { appUrl } from "@/lib/env";
 import { canEdit, clientScope, requireUser } from "@/lib/session";
 import { fmtDate } from "@/lib/utils";
-import { addDemoLocationAction, deleteClientAction, rotateShareTokenAction, toggleShareAction } from "../../../actions";
+import { rotateShareTokenAction, toggleShareAction } from "../../../actions";
 
-export default async function ClientPage({ params, searchParams }: PageProps<"/clients/[id]">) {
+export default async function ClientPage({ params }: PageProps<"/clients/[id]">) {
   const { id } = await params;
-  const sp = await searchParams;
   const user = await requireUser();
   const client = await db.client.findFirst({
     where: { id, ...clientScope(user) },
     include: {
-      connections: { orderBy: { createdAt: "asc" } },
       locations: { orderBy: { title: "asc" }, include: { rule: true, _count: { select: { reviews: true } }, connection: true } },
       users: true,
     },
@@ -32,7 +30,7 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
         title={client.name}
         subtitle={
           <span className="inline-flex items-center gap-2">
-            {[client.industry, client.city].filter(Boolean).join(" · ")} <DemoBadge show={client.isDemo} />
+            {[client.industry, client.city].filter(Boolean).join(" · ")}
           </span>
         }
         actions={
@@ -50,8 +48,6 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
           </>
         }
       />
-      {sp.connected && <p className="mb-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300">Google account connected — {String(sp.connected)} location(s) imported.</p>}
-      {sp.error && <p className="mb-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">Google connection failed: {String(sp.error)}</p>}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="card lg:col-span-2">
@@ -73,16 +69,17 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
                       <div className="font-medium">{l.title}</div>
                       <div className="text-xs text-zinc-500">{l.address}</div>
                       <div className="text-[11px] text-zinc-400">{l.googleAccountName}/{l.googleLocationName}</div>
+                      {l.lastSyncError && <div className="text-[11px] text-rose-600">Sync error: {l.lastSyncError}</div>}
                     </td>
                     <td className="tabular-nums">{l._count.reviews}</td>
-                    <td>{l.rule?.autoReply ? `On (${l.rule.autoPostRatings || "none"}★ auto)` : "Approval only"}</td>
+                    <td>{l.rule?.autoReply ? `On (${l.rule.autoPostRatings || "none"}★)` : "Off"}</td>
                     <td className="text-xs">{fmtDate(l.lastSyncedAt, true)}</td>
                   </tr>
                 ))}
                 {!client.locations.length && (
                   <tr>
                     <td colSpan={4} className="text-zinc-500">
-                      No locations yet — connect the client&apos;s Google account.
+                      No Google locations attached yet — add them in Admin.
                     </td>
                   </tr>
                 )}
@@ -92,39 +89,14 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
         </div>
 
         <div className="space-y-4">
-          <div className="card space-y-3">
-            <h2 className="font-semibold">Google accounts</h2>
-            <ul className="space-y-2 text-sm">
-              {client.connections.map((c) => (
-                <li key={c.id} className="flex items-center justify-between gap-2">
-                  <span className="truncate">{c.googleEmail}</span>
-                  <span className={`badge ${c.status === "ACTIVE" ? "bg-emerald-100 text-emerald-800" : c.status === "DEMO" ? "bg-amber-100 text-amber-800" : "bg-rose-100 text-rose-800"}`}>
-                    {c.status.toLowerCase()}
-                  </span>
-                </li>
-              ))}
-              {!client.connections.length && <li className="text-zinc-500">None connected.</li>}
-            </ul>
-            {client.connections.some((c) => c.lastError) && (
-              <p className="text-xs text-rose-600">{client.connections.find((c) => c.lastError)?.lastError}</p>
-            )}
-            {editor && (
-              <>
-                {GOOGLE_CONFIGURED ? (
-                  <a className="btn btn-primary w-full" href={`/api/google/connect?client=${client.id}`}>
-                    Connect Google Business account
-                  </a>
-                ) : (
-                  <p className="text-xs text-zinc-500">Set AUTH_GOOGLE_ID / AUTH_GOOGLE_SECRET to enable the real Google connect flow (scope business.manage).</p>
-                )}
-                {DEMO_MODE && (
-                  <form action={addDemoLocationAction.bind(null, client.id)}>
-                    <button className="btn w-full">Add demo location</button>
-                  </form>
-                )}
-              </>
-            )}
-          </div>
+          {editor && !user.viewingAs && (
+            <div className="card space-y-2">
+              <h2 className="font-semibold">Admin</h2>
+              <p className="text-xs text-zinc-500">Contact: {[client.contactName, client.contactEmail, client.contactPhone].filter(Boolean).join(" · ") || "—"}</p>
+              <p className="text-xs text-zinc-500">Status: {client.status.toLowerCase()}</p>
+              <Link className="btn w-full" href={`/admin/clients/${client.id}`}>Edit client, locations &amp; reply settings</Link>
+            </div>
+          )}
 
           <div className="card space-y-3">
             <h2 className="font-semibold">Client report link</h2>
@@ -166,11 +138,6 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
           </div>
           )}
 
-          {user.role === "OWNER" && (
-            <form action={deleteClientAction.bind(null, client.id)}>
-              <button className="btn btn-danger w-full">Delete client</button>
-            </form>
-          )}
         </div>
       </div>
     </>

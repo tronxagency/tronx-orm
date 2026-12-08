@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { FilterBar, str } from "@/components/filter-bar";
-import { DemoBadge, Empty, PageHeader, SentimentBadge, StatusBadge, Stars } from "@/components/ui";
+import { Empty, PageHeader, SentimentBadge, StatusBadge, Stars } from "@/components/ui";
 import { ReplyComposer } from "@/components/reply-composer";
 import { db } from "@/lib/db";
 import { reviewWhere } from "@/lib/queries";
@@ -131,7 +131,6 @@ export default async function Inbox({ searchParams }: PageProps<"/inbox">) {
                       <StatusBadge status={r.replyStatus} />
                       <SentimentBadge sentiment={r.sentiment} />
                       {r.flagStatus === "SUSPECTED" && <span className="badge bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">suspected fake</span>}
-                      <DemoBadge show={r.isDemo} />
                     </div>
                   </Link>
                 </li>
@@ -166,7 +165,6 @@ export default async function Inbox({ searchParams }: PageProps<"/inbox">) {
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   <StatusBadge status={selected.replyStatus} />
                   <SentimentBadge sentiment={selected.sentiment} />
-                  <DemoBadge show={selected.isDemo} />
                 </div>
                 {selected.flagStatus === "SUSPECTED" && (
                   <p className="mt-3 rounded-lg bg-rose-50 p-2 text-xs text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">

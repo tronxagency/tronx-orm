@@ -25,7 +25,11 @@ export function ruleInputFor(loc: { title: string; client: { name: string }; rul
   };
 }
 
-/** Pull reviews for one location, score them, then apply its automation rule. */
+/**
+ * Pull reviews for one location from Google (v4, paginated; incremental after the
+ * first run) and score them. READ-ONLY toward Google unless the location's rule has
+ * auto-reply explicitly ON — only then are replies drafted/posted.
+ */
 export async function syncLocation(locationId: string): Promise<SyncStats> {
   const loc = await db.location.findUniqueOrThrow({
     where: { id: locationId },
@@ -34,7 +38,9 @@ export async function syncLocation(locationId: string): Promise<SyncStats> {
   const stats: SyncStats = { locationId, title: loc.title, fetched: 0, created: 0, autoPosted: 0, queued: 0, flagged: 0 };
   try {
     const gbp = gbpClientFor(loc);
-    const reviews = await gbp.listReviews(loc.googleAccountName, loc.googleLocationName);
+    // Incremental: re-read a 2-day overlap so edited reviews/replies are picked up.
+    const since = loc.reviewsSyncedThrough ? new Date(loc.reviewsSyncedThrough.getTime() - 2 * 86_400_000) : null;
+    const reviews = await gbp.listReviews(loc.googleAccountName, loc.googleLocationName, { since });
     stats.fetched = reviews.length;
 
     for (const r of reviews) {
@@ -56,7 +62,6 @@ export async function syncLocation(locationId: string): Promise<SyncStats> {
             googleReviewName: r.name,
             reviewerName: r.reviewerName,
             reviewerPhotoUrl: r.reviewerPhotoUrl,
-            reviewerReviewCount: r.reviewerReviewCount,
             isAnonymous: r.isAnonymous,
             rating: r.rating,
             comment: r.comment ?? null,
@@ -64,7 +69,6 @@ export async function syncLocation(locationId: string): Promise<SyncStats> {
             updateTime: r.updateTime,
             sentiment,
             sentimentScore: score,
-            isDemo: loc.isDemo,
             ...replyFields,
           },
         });
@@ -82,13 +86,20 @@ export async function syncLocation(locationId: string): Promise<SyncStats> {
         await db.review.update({ where: { id: r.id }, data: { fakeScore: f.score, fakeReasons: f.reasons.join("; "), flagStatus } });
     }
 
-    const res = await processRules(loc.id);
-    stats.autoPosted = res.autoPosted;
-    stats.queued = res.queued;
-    await db.location.update({ where: { id: loc.id }, data: { lastSyncedAt: new Date() } });
+    // Safety: never draft/post unless auto-reply was explicitly switched on for this location.
+    if (loc.rule?.autoReply) {
+      const res = await processRules(loc.id);
+      stats.autoPosted = res.autoPosted;
+      stats.queued = res.queued;
+    }
+    const newest = reviews.reduce<Date | null>((m, r) => (!m || r.updateTime > m ? r.updateTime : m), loc.reviewsSyncedThrough ?? null);
+    await db.location.update({ where: { id: loc.id }, data: { lastSyncedAt: new Date(), lastSyncError: null, reviewsSyncedThrough: newest } });
+    if (loc.connectionId) await db.googleConnection.update({ where: { id: loc.connectionId }, data: { lastSyncedAt: new Date() } });
   } catch (err) {
     stats.error = err instanceof Error ? err.message : String(err);
-    if (loc.connectionId)
+    await db.location.update({ where: { id: loc.id }, data: { lastSyncError: stats.error.slice(0, 500) } });
+    // Auth failures mean the connection itself is broken (revoked / expired token).
+    if (loc.connectionId && /invalid_grant|401|403|Token has been expired|revoked/i.test(stats.error))
       await db.googleConnection.update({ where: { id: loc.connectionId }, data: { status: "ERROR", lastError: stats.error } });
   }
   return stats;
@@ -141,7 +152,7 @@ export async function postReply(reviewId: string, text: string, actor: string): 
         agencyId: review.location.client.agencyId,
         clientId: review.location.clientId,
         type: "REPLY_POSTED",
-        message: `${actor === "automation" ? "Auto-replied" : `${actor} replied`} to ${review.reviewerName} (${review.rating}★) at ${review.location.title}${review.isDemo ? " [demo]" : ""}`,
+        message: `${actor === "automation" ? "Auto-replied" : `${actor} replied`} to ${review.reviewerName} (${review.rating}★) at ${review.location.title}`,
       },
     });
     return { ok: true };
@@ -152,9 +163,21 @@ export async function postReply(reviewId: string, text: string, actor: string): 
   }
 }
 
-export async function syncAll(agencyId?: string) {
-  const locations = await db.location.findMany({ where: agencyId ? { client: { agencyId } } : {}, select: { id: true } });
+/**
+ * Sync every active location, least-recently-synced first, within a time budget
+ * (Vercel function limit). Whatever is left is picked up by the next run / "Sync now".
+ */
+export async function syncAll(agencyId?: string, budgetMs = 240_000) {
+  const started = Date.now();
+  const locations = await db.location.findMany({
+    where: { connectionId: { not: null }, client: { status: "ACTIVE", ...(agencyId ? { agencyId } : {}) } },
+    orderBy: [{ lastSyncedAt: { sort: "asc", nulls: "first" } }],
+    select: { id: true },
+  });
   const results: SyncStats[] = [];
-  for (const l of locations) results.push(await syncLocation(l.id));
-  return results;
+  for (const l of locations) {
+    if (Date.now() - started > budgetMs) break;
+    results.push(await syncLocation(l.id));
+  }
+  return { results, remaining: locations.length - results.length };
 }

@@ -17,7 +17,7 @@ const NAV = [
   { href: "/flags", label: "Suspected fakes", icon: Flag, staff: true },
   { href: "/competitors", label: "Competitors", icon: Swords },
   { href: "/reports", label: "Reports", icon: FileText },
-  { href: "/admin/logins", label: "Client logins", icon: KeyRound, staff: true },
+  { href: "/admin", label: "Admin", icon: KeyRound, staff: true },
   { href: "/settings", label: "Settings", icon: Settings, staff: true },
 ];
 

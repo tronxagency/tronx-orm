@@ -1,4 +1,4 @@
-import { DemoBadge, Empty, PageHeader } from "@/components/ui";
+import { Empty, PageHeader } from "@/components/ui";
 import { db } from "@/lib/db";
 import { canEdit, clientScope, requireUser } from "@/lib/session";
 import { addCompetitorAction, deleteCompetitorAction } from "../../actions";
@@ -75,7 +75,7 @@ export default async function Competitors() {
                     {c.competitors.map((x) => (
                       <tr key={x.id}>
                         <td>
-                          {x.mapsUrl ? <a href={x.mapsUrl} className="hover:underline" target="_blank" rel="noreferrer">{x.name}</a> : x.name} <DemoBadge show={x.isDemo} />
+                          {x.mapsUrl ? <a href={x.mapsUrl} className="hover:underline" target="_blank" rel="noreferrer">{x.name}</a> : x.name}
                         </td>
                         <td className="tabular-nums">{x.rating ?? "—"}</td>
                         <td className="tabular-nums">{x.reviewCount ?? "—"}</td>

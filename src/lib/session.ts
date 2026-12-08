@@ -12,7 +12,7 @@ export async function realUser() {
   const id = (session?.user as { id?: string } | undefined)?.id;
   if (!id) return null;
   const user = await db.user.findUnique({ where: { id }, include: { agency: true, client: true } });
-  if (!user || user.disabled) return null;
+  if (!user || user.disabled || user.client?.status === "DISABLED") return null;
   return user;
 }
 

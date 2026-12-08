@@ -20,6 +20,7 @@ model Agency {
   users      User[]
   clients    Client[]
   activities Activity[]
+  connections GoogleConnection[]
 }
 
 model User {
@@ -35,8 +36,7 @@ model User {
   clientId   String?
   client     Client?     @relation(fields: [clientId], references: [id], onDelete: Cascade)
   lastLogin  DateTime?
-  isDemo     Boolean     @default(false)
-  /// bcrypt hash for email/password login (null = Google/demo sign-in only)
+  /// bcrypt hash for email/password login (null = Google sign-in only)
   passwordHash   String?
   disabled       Boolean   @default(false)
   failedAttempts Int       @default(0)
@@ -59,10 +59,13 @@ model Client {
   /// Public read-only report link token (/r/<token>)
   shareToken  String             @unique @default(cuid())
   shareEnabled Boolean           @default(true)
-  isDemo      Boolean            @default(false)
+  contactName  String?
+  contactEmail String?
+  contactPhone String?
+  /// ACTIVE | DISABLED (disabled = no sync, client logins blocked)
+  status       String            @default("ACTIVE")
   createdAt   DateTime           @default(now())
   locations   Location[]
-  connections GoogleConnection[]
   competitors Competitor[]
   users       User[]
   activities  Activity[]
@@ -73,20 +76,24 @@ model Client {
 /// One OAuth grant (business.manage) for a client's Google account.
 model GoogleConnection {
   id                    String     @id @default(cuid())
-  clientId              String
-  client                Client     @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  /// Connections belong to the agency: one Google login can manage many clients' locations.
+  agencyId              String
+  agency                Agency     @relation(fields: [agencyId], references: [id], onDelete: Cascade)
   googleEmail           String
   /// AES-256-GCM encrypted refresh token (never stored in plain text)
   encryptedRefreshToken String
   scope                 String
-  /// ACTIVE | ERROR | REVOKED | DEMO
+  /// ACTIVE | ERROR | REVOKED
   status                String     @default("ACTIVE")
   lastError             String?
+  /// JSON snapshot of accounts → locations from the last "refresh locations"
+  locationsCache        String?
+  locationsCachedAt     DateTime?
   lastSyncedAt          DateTime?
   createdAt             DateTime   @default(now())
   locations             Location[]
 
-  @@unique([clientId, googleEmail])
+  @@unique([agencyId, googleEmail])
 }
 
 model Location {
@@ -102,8 +109,12 @@ model Location {
   title            String
   address          String?
   mapsUri          String?
-  isDemo           Boolean           @default(false)
+  placeId          String?
+  accountDisplayName String?
   lastSyncedAt     DateTime?
+  /// Newest review updateTime seen; incremental syncs stop paging once older
+  reviewsSyncedThrough DateTime?
+  lastSyncError    String?
   createdAt        DateTime          @default(now())
   reviews          Review[]
   rule             AutomationRule?
@@ -159,7 +170,6 @@ model Review {
   fakeReasons         String?
   /// NONE | SUSPECTED | REPORTED | DISMISSED
   flagStatus          String    @default("NONE")
-  isDemo              Boolean   @default(false)
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 
@@ -195,7 +205,6 @@ model Competitor {
   rating      Float?
   reviewCount Int?
   notes       String?
-  isDemo      Boolean  @default(false)
   updatedAt   DateTime @updatedAt
 }
 
