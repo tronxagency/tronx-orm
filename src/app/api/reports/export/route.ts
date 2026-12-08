@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
     csv = toCsv(rows);
     name = `tronx-orm-summary-${month}.csv`;
   } else {
-    const client = await db.client.findFirst({ where: { id: clientParam, ...clientScope(user) } });
+    const client = await db.client.findFirst({ where: { AND: [{ id: clientParam }, clientScope(user)] } });
     if (!client) return NextResponse.json({ error: "Not found" }, { status: 404 });
     const { reviews, analytics: a } = await clientReport(client.id, from, to);
     const header = [

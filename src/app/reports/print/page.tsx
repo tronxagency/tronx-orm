@@ -12,7 +12,7 @@ export default async function PrintReport({ searchParams }: PageProps<"/reports/
   const user = await requireUser();
   const clientId = String(sp.client ?? "");
   const month = String(sp.month ?? new Date().toISOString().slice(0, 7));
-  const client = await db.client.findFirst({ where: { id: clientId, ...clientScope(user) } });
+  const client = await db.client.findFirst({ where: { AND: [{ id: clientId }, clientScope(user)] } });
   if (!client) notFound();
   const { from, to } = monthBounds(month);
   const data = await clientReport(client.id, from, to);

@@ -13,7 +13,7 @@ export default async function ClientPage({ params }: PageProps<"/clients/[id]">)
   const { id } = await params;
   const user = await requireUser();
   const client = await db.client.findFirst({
-    where: { id, ...clientScope(user) },
+    where: { AND: [{ id }, clientScope(user)] },
     include: {
       locations: { orderBy: { title: "asc" }, include: { rule: true, _count: { select: { reviews: true } }, connection: true } },
       users: true,
