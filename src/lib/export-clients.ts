@@ -33,6 +33,8 @@ export interface ExportOptions {
   createMissing?: boolean;
   /** Reset every client login's password (shown in this export only). */
   resetAll?: boolean;
+  /** Plaintext passwords already handed out (login → password), e.g. from the previous private sheet. Never stored. */
+  knownPasswords?: Map<string, string>;
 }
 
 /**
@@ -79,7 +81,8 @@ export async function buildExportRows(agencyId: string, opts: ExportOptions = {}
     memo.set(c.id, users);
     return users;
   };
-  const pwFor = (login: U | undefined) => (login ? (shown.get(login.id) ?? (login.passwordHash ? PASSWORD_HIDDEN : "no password — reset to set one")) : "");
+  const pwFor = (login: U | undefined) =>
+    login ? (shown.get(login.id) ?? (login.passwordHash ? (opts.knownPasswords?.get(login.email) ?? PASSWORD_HIDDEN) : "no password — reset to set one")) : "";
   for (const c of clients) {
     const ownUsers = c.isGroup && !c.users.length ? [] : await resolveUsers(c, c.users);
     const portal = `${appUrl()}/p/${c.slug}`;
