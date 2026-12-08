@@ -117,8 +117,9 @@ describe("live sync (mocked Google API)", () => {
     expect(rows[0][5]).toContain("place_id:ChIJtest");
     expect(rows[0][7]).toBe(""); // no login yet
     expect(rows[0][10]).toBe("OFF");
+    expect(rows[0].length).toBe(exporter.EXPORT_HEADERS.length);
     rows = await exporter.buildExportRows(agency.id, { createMissing: true });
-    expect(rows[0][7]).toBe("nativesouth@tronx-orm");
+    expect(rows[0][7]).toMatch(/^ns-[\d.]+@tronx-orm$/);
     expect(rows[0][8].length).toBeGreaterThanOrEqual(14);
     const user = await db.user.findFirstOrThrow({ where: { clientId: client.id } });
     expect(user.passwordHash).toMatch(/^\$2[aby]\$/);

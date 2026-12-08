@@ -19,6 +19,9 @@ export const EXPORT_HEADERS = [
   "Contact email",
   "Auto-reply status",
   "Last sync",
+  "Total reviews",
+  "Avg rating",
+  "Unreplied count",
 ] as const;
 
 export const PASSWORD_HIDDEN = "set — reset to view";
@@ -41,6 +44,15 @@ export async function buildExportRows(agencyId: string, opts: ExportOptions = {}
     orderBy: { name: "asc" },
     include: { locations: { orderBy: { title: "asc" }, include: { rule: true } }, users: { where: { role: "CLIENT" }, orderBy: { createdAt: "asc" } } },
   });
+  const stats = await db.review.groupBy({
+    by: ["locationId"],
+    where: { location: { client: { agencyId } } },
+    _count: { _all: true },
+    _avg: { rating: true },
+  });
+  const unrep = await db.review.groupBy({ by: ["locationId"], where: { replyStatus: { not: "POSTED" }, location: { client: { agencyId } } }, _count: { _all: true } });
+  const statByLoc = new Map(stats.map((x) => [x.locationId, x]));
+  const unrepByLoc = new Map(unrep.map((x) => [x.locationId, x._count._all]));
   const shown = new Map<string, string>(); // userId → plaintext for this export only
   const rows: string[][] = [];
   for (const c of clients) {
@@ -70,9 +82,12 @@ export async function buildExportRows(agencyId: string, opts: ExportOptions = {}
         `${appUrl()}/login`,
         login?.email ?? "",
         password,
-        c.contactEmail ?? "",
+        c.contactEmail || "needs email",
         !l ? "no location" : l.rule?.autoReply ? `ON (${l.rule.autoPostRatings}★)` : "OFF",
         l?.lastSyncedAt ? fmtDate(l.lastSyncedAt, true) : "never",
+        l ? String(statByLoc.get(l.id)?._count._all ?? 0) : "",
+        l ? (statByLoc.get(l.id)?._avg.rating ? statByLoc.get(l.id)!._avg.rating!.toFixed(2) : "") : "",
+        l ? String(unrepByLoc.get(l.id) ?? 0) : "",
       ]);
     }
   }
@@ -83,6 +98,19 @@ export async function buildClientsExport(agencyId: string, opts: ExportOptions =
   const rows = await buildExportRows(agencyId, opts);
   const header = EXPORT_HEADERS.map((h) => ({ value: h, fontWeight: "bold" as const, backgroundColor: "#E5E7EB" }));
   const data = [header, ...rows.map((r) => r.map((v) => ({ value: v, type: String })))];
-  const widths = [30, 44, 22, 24, 30, 40, 34, 30, 24, 30, 16, 20];
-  return (await writeExcelFile(data, { columns: widths.map((width) => ({ width })), stickyRowsCount: 1, sheet: "Clients & logins" }).toBuffer()) as Buffer;
+  const widths = [30, 44, 22, 24, 30, 40, 34, 36, 24, 30, 16, 20, 14, 12, 14];
+  const bold = (value: string) => ({ value, fontWeight: "bold" as const });
+  const adminRows = [
+    [bold("Agency admin"), bold("")],
+    [{ value: "Admin login URL", type: String }, { value: `${appUrl()}/login`, type: String }],
+    [{ value: "Admin login ID", type: String }, { value: process.env.ADMIN_LOGIN_EMAIL || "admin@tronx-orm", type: String }],
+    [{ value: "Admin password", type: String }, { value: "Kept privately on the box (not in this sheet). Owner can also sign in with Google (tronx.agency@gmail.com).", type: String }],
+    [{ value: "Note", type: String }, { value: "Client passwords appear only for logins created or reset in this export; otherwise “set — reset to view”.", type: String }],
+  ];
+  return (await writeExcelFile(
+    [
+      { sheet: "Clients & logins", data, columns: widths.map((width) => ({ width })), stickyRowsCount: 1 },
+      { sheet: "Agency admin", data: adminRows, columns: [{ width: 22 }, { width: 110 }] },
+    ],
+  ).toBuffer()) as Buffer;
 }

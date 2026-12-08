@@ -58,8 +58,9 @@ export async function attachLocations(clientId: string, clientName: string, locs
   return ids;
 }
 
-export async function createClientLogin(agency: { agencyId: string }, client: { id: string; name: string }, login?: string) {
-  const email = await uniqueLogin(login?.trim() ? login : loginIdFor(client.name));
+export async function createClientLogin(agency: { agencyId: string }, client: { id: string; name: string; slug?: string }, login?: string) {
+  // Default login ID: <client-slug>@tronx-orm (slugs are unique per agency).
+  const email = await uniqueLogin(login?.trim() ? login : client.slug ? `${client.slug}@tronx-orm` : loginIdFor(client.name));
   const password = generatePassword();
   const user = await db.user.create({
     data: { email, name: `${client.name} (client login)`, role: "CLIENT", agencyId: agency.agencyId, clientId: client.id, passwordHash: await hashPassword(password), passwordChangedAt: new Date() },
