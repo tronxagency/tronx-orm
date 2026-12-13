@@ -115,6 +115,21 @@ describe("1★ policy auto-check (clear violations only)", () => {
       expect(rec(c).verdict).toBe("GENUINE");
     }
     expect(checkPolicy({ rating: 3, comment: "never visited" }).verdict).toBe("GENUINE");
+    // Real false positives seen on prod data must stay GENUINE
+    for (const c of ["Worst place, please never go to that place.", "Very shitty food. Service and waiters were good.", "They were forcing us to pay service charge\nVery bad ............",
+      "Worst service worst staff worst food yakkkkkkkk", "I took a gold loan scheme here", "you just run politics. Your pub wont run longer", "staff behaved rudely as she was wearing a mask, hurting hindu sentiments", "Nice saloon. But staff have a dont care attitude.mostly they show up late"]) {
+      expect(rec(c).verdict, c).toBe("GENUINE");
+    }
     expect(checkPolicy({ rating: 5, comment: "fuck yeah best place" }).verdict).toBe("GENUINE");
+  });
+});
+
+describe("sign-off normalisation", () => {
+  it("turns a one-line formal sign-off into two lines and back for inputs", async () => {
+    const { normalizeSignOff, signOffForInput } = await import("../src/lib/reply-rules");
+    expect(normalizeSignOff("Warm regards, Team Mirabilis")).toBe("Warm regards,\nTeam Mirabilis");
+    expect(normalizeSignOff("Warm regards,Team Mirabilis")).toBe("Warm regards,\nTeam Mirabilis");
+    expect(normalizeSignOff(" Team Oktober ")).toBe("Team Oktober");
+    expect(signOffForInput("Warm regards,\nTeam Mirabilis")).toBe("Warm regards, Team Mirabilis");
   });
 });

@@ -216,3 +216,12 @@ export function buildUserPrompt(review: ReviewInput): string {
     `Comment: ${hasComment(review) ? review.comment : "(no written comment)"}`,
   ].join("\n");
 }
+
+/** "Warm regards, Team Mirabilis" (typed on one line) → "Warm regards,\nTeam Mirabilis". */
+export function normalizeSignOff(raw: string): string {
+  const t = raw.replace(/\r/g, "").trim();
+  const m = t.match(/^(warm regards|kind regards|best regards|regards|with gratitude|sincerely|warmly|cheers),\s*(\S.*)$/i);
+  return m ? `${m[1]},\n${m[2].trim()}` : t.replace(/\s*\n\s*/g, " ");
+}
+/** Single-line display of a sign-off for <input> fields. */
+export const signOffForInput = (s: string) => s.replace(/\n/g, " ");

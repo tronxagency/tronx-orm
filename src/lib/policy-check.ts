@@ -20,21 +20,20 @@ export interface PolicyInput {
 }
 
 const RULES: { cat: PolicyCategory; re: RegExp; reason: string }[] = [
-  { cat: "NEVER_VISITED", re: /\b(never (?:visited|been|went|go)|haven'?t (?:visited|been)|have not (?:visited|been)|didn'?t (?:visit|go)|did not (?:visit|go)|not visited|without visiting|heard (?:from|that)|my friend (?:said|told)|someone told me|i was told)\b/i, reason: "Says they never visited / second-hand account" },
-  { cat: "PROFANITY", re: /\b(f+u+c+k\w*|sh[i1]t+y?|bitch\w*|bastard\w*|asshole\w*|motherf\w*|dick(?:head)?|chutiy\w*|madarch\w*|bhench\w*|behench\w*|gaand\w*|gandu\w*|harami\w*|randi\w*|lanja\w*|kojja\w*|dengu\w*|lafang\w*|kutt[ae]\w*)\b/i, reason: "Profanity or abusive language" },
+  { cat: "NEVER_VISITED", re: /\b(never (?:visited|been (?:there|here|to (?:this|that|the) (?:place|restaurant|outlet|store|shop|salon|pub|bar|cafe|hotel)))|haven'?t (?:visited|been there)|have not (?:visited|been there)|not visited|without (?:even )?visiting|(?:didn'?t|did not) (?:even )?(?:go inside|enter the)|my friend (?:said|told me)|someone told me|i (?:have )?only heard)\b/i, reason: "Says they never visited / second-hand account" },
+  { cat: "PROFANITY", re: /\b(f+u+c+k\w*|bitch\w*|bastard\w*|asshole\w*|motherf\w*|chutiy\w*|madarch\w*|bhench\w*|behench\w*|gaand\w*|gandu\w*|harami\w*|randi\w*|lanja\w*|kojja\w*|dengu\w*|lafang\w*|kutt[ae]\w*|m[o0]dd+a+\w*|pooku\w*|sulli\w*)\b/i, reason: "Profanity or abusive language" },
   { cat: "CONFLICT", re: /\b(ex[- ]?employee|former (?:employee|staff)|i (?:used to )?work(?:ed)? (?:here|there|at this)|salary (?:not|wasn'?t|was not) (?:paid|given)|(?:go|went) to [A-Z][\w&' ]{2,30} instead|better (?:go|visit|try) [A-Z][\w&' ]{2,30}|visit our (?:restaurant|cafe|store|shop|salon|hotel|outlet)|our (?:restaurant|cafe|shop|salon|hotel) is (?:better|cheaper))\b/, reason: "Conflict of interest (employee / competitor promotion)" },
-  { cat: "SPAM_FAKE", re: /(https?:\/\/|www\.\S+|\b\S+\.(?:com|in|net|org|xyz|io)\b|\bwhats\s?app (?:me|us|on)\b|\bcall (?:me|us) (?:at|on)\b|\b(?:\+?91[\s-]?)?[6-9]\d{9}\b|\b(?:earn money|work from home|loan|bitcoin|crypto|investment plan|telegram)\b)/i, reason: "Spam: links, phone numbers or promotion" },
-  { cat: "OFF_TOPIC", re: /\b(vote (?:for|bjp|congress|brs|tdp|ysrcp)|election|bjp|congress party|brs party|tdp|ysrcp|janasena|modi|kcr|ktr|jagan|chandrababu|revanth|hindu|muslim|christian|religion|pakistan|government is|politics|wrong (?:location|place|pin) on (?:google|maps)|google maps (?:is|shows) wrong)\b/i, reason: "Off-topic (politics / religion / not about this business)" },
+  { cat: "SPAM_FAKE", re: /(https?:\/\/|\bwww\.\S+|\b[a-z0-9-]{3,}\.(?:com|net|org|xyz|io|co\.in)\b|\bwhats\s?app (?:me|us|on)\b|\bcall (?:me|us) (?:at|on)\b|(?<![\d.])(?:\+?91[\s-]?)?[6-9]\d{9}(?![\d.])|\b(?:earn money|work from home|bitcoin|crypto trading|investment plan)\b)/i, reason: "Spam: links, phone numbers or promotion" },
+  { cat: "OFF_TOPIC", re: /\b(vote (?:for|bjp|congress|brs|tdp|ysrcp|janasena)|bjp|congress party|brs party|ysrcp|janasena party|wrong (?:location|place|pin) on (?:google|maps)|google maps (?:is|shows) wrong)\b/i, reason: "Off-topic (politics / not about this business)" },
 ];
 
-const REPEAT_RE = /(.)\1{6,}/;
 
 export function checkPolicy(r: PolicyInput): PolicyResult {
   if (r.rating > 2) return { verdict: "GENUINE", category: null, reasons: [] };
-  const text = (r.comment ?? "").trim();
+  const text = (r.comment ?? "").normalize("NFKC").trim();
   if (text) {
     for (const rule of RULES) if (rule.re.test(text)) return { verdict: "RECOMMEND_REPORT", category: rule.cat, reasons: [rule.reason] };
-    if (REPEAT_RE.test(text) || (text.length >= 8 && !/[aeiou\u0C00-\u0C7F\u0900-\u097F]/i.test(text)))
+    if ((text.length >= 8 && /^(\S)\1+$/.test(text)) || (text.length >= 8 && !/[aeiouy\u0C00-\u0C7F\u0900-\u097F]/i.test(text) && /[a-z]/i.test(text)))
       return { verdict: "RECOMMEND_REPORT", category: "SPAM_FAKE", reasons: ["Gibberish / spam text"] };
     return { verdict: "GENUINE", category: null, reasons: [] };
   }

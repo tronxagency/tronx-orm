@@ -1,3 +1,4 @@
+import { normalizeSignOff, signOffForInput } from "./reply-rules";
 import { db } from "./db";
 import { draftReply } from "./ai";
 import { gbpClientFor } from "./gbp";
@@ -222,7 +223,7 @@ export function settingsFromRule(rule: { autoReply: boolean; mode: string; autoP
     mid: level([3]),
     negative: rule.negativeHandling === "ignore" || (!reply.has(1) && !reply.has(2)) ? "off" : "draft_flag",
     tone: tone in TONE_OPTIONS ? tone : "friendly",
-    signOff: rule.signOff,
+    signOff: signOffForInput(rule.signOff),
     customInstructions: rule.customInstructions ?? "",
     doNotMention: rule.doNotMention ?? "",
   };
@@ -243,7 +244,7 @@ export function parseSettings(input: unknown): { data: AutomationSettings; db: {
     mid: pick(o.mid, ["auto", "draft", "off"] as const, "3★ rule"),
     negative: pick(o.negative, ["draft_flag", "off"] as const, "1–2★ rule"),
     tone: pick(o.tone, Object.keys(TONE_OPTIONS) as (keyof typeof TONE_OPTIONS)[], "tone"),
-    signOff: typeof o.signOff === "string" ? o.signOff.trim() : "",
+    signOff: typeof o.signOff === "string" ? normalizeSignOff(o.signOff) : "",
     customInstructions: typeof o.customInstructions === "string" ? o.customInstructions.trim() : "",
     doNotMention: typeof o.doNotMention === "string" ? o.doNotMention.trim() : "",
   };

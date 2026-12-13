@@ -7,7 +7,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { draftReply } from "@/lib/ai";
 import { postReply, ruleInputFor, syncLocation, type SyncStats } from "@/lib/sync";
-import { validateReply } from "@/lib/reply-rules";
+import { normalizeSignOff, validateReply } from "@/lib/reply-rules";
 import { canEdit, clientScope, requireEditor, requireUser } from "@/lib/session";
 import { isWidgetType, type Widget } from "@/lib/widgets";
 import { slugify } from "@/lib/utils";
@@ -157,7 +157,7 @@ export async function updateRuleAction(formData: FormData) {
     tone: z.enum(["friendly", "formal", "warm-elegant", "casual", "warm", "concise"]).parse(formData.get("tone")),
     ...(formData.get("mode") === "auto" || formData.get("mode") === "draft" ? { mode: String(formData.get("mode")) } : {}),
     updatedBy: user.email,
-    signOff: z.string().min(2).max(80).parse(String(formData.get("signOff") ?? "").trim()),
+    signOff: normalizeSignOff(z.string().min(2).max(80).parse(String(formData.get("signOff") ?? "").trim())),
     customInstructions: String(formData.get("customInstructions") ?? "").trim() || null,
     skipSuspectedFake: formData.get("skipSuspectedFake") === "on",
   };

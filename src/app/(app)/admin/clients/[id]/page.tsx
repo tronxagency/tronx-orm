@@ -9,6 +9,7 @@ import { mapsLink, resourceId } from "@/lib/gbp/types";
 import { fmtDate } from "@/lib/utils";
 import { appUrl } from "@/lib/env";
 import { CATEGORIES } from "@/lib/category";
+import { signOffForInput } from "@/lib/reply-rules";
 import { updateRuleAction } from "../../../../actions";
 import { viewAsClientAction } from "../../../../admin-actions";
 import { deleteClientAction, detachLocationAction, setClientStatusAction, updateClientAction } from "../../../../onboarding-actions";
@@ -142,7 +143,7 @@ export default async function AdminClient({ params, searchParams }: PageProps<"/
                 <select name="tone" defaultValue={r?.tone ?? "friendly"} className="input">
                   <option value="friendly">Friendly</option><option value="warm-elegant">Warm &amp; elegant</option><option value="formal">Formal</option><option value="casual">Casual</option><option value="warm">Warm</option><option value="concise">Concise</option>
                 </select>
-                <input name="signOff" defaultValue={r?.signOff ?? `Team ${client.name}`} className="input" />
+                <input name="signOff" defaultValue={signOffForInput(r?.signOff ?? `Team ${client.name}`)} className="input" title="Formal two-line sign-offs: type “Warm regards, Team Name”" />
                 <div className="flex flex-wrap gap-2">
                   {[1, 2, 3, 4, 5].map((n) => (
                     <label key={n} className="flex items-center gap-1">

@@ -99,7 +99,7 @@ describe("1★ automation", () => {
     await mk("new1", 1, "Food was cold and the waiter was rude", 1);
     await mk("newspam", 1, "Never visited, my friend said it's bad", 2);
     await mk("old1", 1, "bad", 400);
-    await mk("new2", 2, "shit place", 1);
+    await mk("new2", 2, "bastard owner", 1);
     const flagged = await sync.autoHandleNegatives(a.loc.id, new Set([`g/${a.loc.id}/new1`, `g/${a.loc.id}/newspam`, `g/${a.loc.id}/old1`, `g/${a.loc.id}/new2`]));
     expect(flagged).toBe(2);
     const rows = Object.fromEntries((await db.review.findMany({ where: { locationId: a.loc.id } })).map((r) => [r.googleReviewName.split("/").pop(), r]));
