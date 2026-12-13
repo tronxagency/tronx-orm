@@ -13,75 +13,79 @@ datasource db {
 }
 
 model Agency {
-  id         String     @id @default(cuid())
-  name       String
-  slug       String     @unique
-  createdAt  DateTime   @default(now())
-  users      User[]
-  clients    Client[]
-  activities Activity[]
+  id          String             @id @default(cuid())
+  name        String
+  slug        String             @unique
+  createdAt   DateTime           @default(now())
+  users       User[]
+  clients     Client[]
+  activities  Activity[]
   connections GoogleConnection[]
 }
 
 model User {
-  id         String      @id @default(cuid())
-  email      String      @unique
-  name       String?
-  image      String?
+  id                String      @id @default(cuid())
+  email             String      @unique
+  name              String?
+  image             String?
   /// OWNER | MANAGER | VIEWER | CLIENT (client-facing read-only login)
-  role       String      @default("VIEWER")
-  agencyId   String
-  agency     Agency      @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  role              String      @default("VIEWER")
+  agencyId          String
+  agency            Agency      @relation(fields: [agencyId], references: [id], onDelete: Cascade)
   /// Set only for CLIENT role users: which client workspace they can see.
-  clientId   String?
-  client     Client?     @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  lastLogin  DateTime?
+  clientId          String?
+  client            Client?     @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  lastLogin         DateTime?
   /// bcrypt hash for email/password login (null = Google sign-in only)
-  passwordHash   String?
-  disabled       Boolean   @default(false)
-  failedAttempts Int       @default(0)
-  lockedUntil    DateTime?
+  passwordHash      String?
+  disabled          Boolean     @default(false)
+  failedAttempts    Int         @default(0)
+  lockedUntil       DateTime?
   passwordChangedAt DateTime?
-  createdAt  DateTime    @default(now())
-  dashboards Dashboard[]
+  /// Optional sign-in alias (the client's real email). Works with the same password as `email`.
+  loginEmail        String?
+  createdAt         DateTime    @default(now())
+  dashboards        Dashboard[]
+
+  @@index([loginEmail])
 }
 
 model Client {
-  id          String             @id @default(cuid())
-  agencyId    String
-  agency      Agency             @relation(fields: [agencyId], references: [id], onDelete: Cascade)
-  name        String
-  slug        String
-  industry    String?
-  city        String?
+  id                     String       @id @default(cuid())
+  agencyId               String
+  agency                 Agency       @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  name                   String
+  slug                   String
+  industry               String?
+  city                   String?
   /// Brand colour used in charts / reports
-  color       String             @default("#7c3aed")
+  color                  String       @default("#7c3aed")
   /// Public read-only report link token (/r/<token>)
-  shareToken  String             @unique @default(cuid())
-  shareEnabled Boolean           @default(true)
-  contactName  String?
-  contactEmail String?
-  contactPhone String?
+  shareToken             String       @unique @default(cuid())
+  shareEnabled           Boolean      @default(true)
+  contactName            String?
+  contactEmail           String?
+  contactPhone           String?
   /// ACTIVE | DISABLED (no sync, logins blocked) | MERGED (locations moved into a brand group)
-  status       String            @default("ACTIVE")
+  status                 String       @default("ACTIVE")
   /// Restaurant | Cafe | Bar/Pub | Brewery | Shopping Mall | Retail/Jewellery/Textiles | Salon | Hospital/Clinic | Hotel/Resort | Event venue | Other
-  category     String            @default("Other")
+  category               String       @default("Other")
   /// gbp | name | manual (manual is never overwritten by auto-assignment)
-  categorySource String          @default("name")
-  logoUrl      String?
+  categorySource         String       @default("name")
+  logoUrl                String?
   /// Set when this client was grouped into a brand group (reversible: ungroup restores it)
-  mergedIntoId String?
-  mergedInto   Client?           @relation("BrandGroup", fields: [mergedIntoId], references: [id], onDelete: SetNull)
-  groupMembers Client[]          @relation("BrandGroup")
-  isGroup      Boolean           @default(false)
+  mergedIntoId           String?
+  mergedInto             Client?      @relation("BrandGroup", fields: [mergedIntoId], references: [id], onDelete: SetNull)
+  groupMembers           Client[]     @relation("BrandGroup")
+  isGroup                Boolean      @default(false)
   /// Agency override: when true no automation runs and the client cannot switch it on
-  automationPaused       Boolean   @default(false)
+  automationPaused       Boolean      @default(false)
   automationPausedReason String?
-  createdAt   DateTime           @default(now())
-  locations   Location[]
-  competitors Competitor[]
-  users       User[]
-  activities  Activity[]
+  createdAt              DateTime     @default(now())
+  locations              Location[]
+  competitors            Competitor[]
+  users                  User[]
+  activities             Activity[]
 
   @@unique([agencyId, slug])
 }
@@ -110,35 +114,43 @@ model GoogleConnection {
 }
 
 model Location {
-  id               String            @id @default(cuid())
-  clientId         String
-  client           Client            @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  connectionId     String?
-  connection       GoogleConnection? @relation(fields: [connectionId], references: [id], onDelete: SetNull)
+  id                   String               @id @default(cuid())
+  clientId             String
+  client               Client               @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  connectionId         String?
+  connection           GoogleConnection?    @relation(fields: [connectionId], references: [id], onDelete: SetNull)
   /// "accounts/{accountId}"
-  googleAccountName  String
+  googleAccountName    String
   /// "locations/{locationId}" (Business Information API resource name)
-  googleLocationName String
-  title            String
-  address          String?
-  mapsUri          String?
-  placeId          String?
-  accountDisplayName String?
+  googleLocationName   String
+  title                String
+  address              String?
+  mapsUri              String?
+  placeId              String?
+  accountDisplayName   String?
   /// GBP primary category, e.g. "gcid:brewpub" / "Brewpub"
-  primaryCategory     String?
-  primaryCategoryName String?
+  primaryCategory      String?
+  primaryCategoryName  String?
   /// Original client before brand grouping (ungroup moves the location back)
-  homeClientId     String?
-  lastSyncedAt     DateTime?
+  homeClientId         String?
+  lastSyncedAt         DateTime?
   /// Newest review updateTime seen; incremental syncs stop paging once older
   reviewsSyncedThrough DateTime?
-  lastSyncError    String?
+  lastSyncError        String?
   /// Google-reported totals (v4 totalReviewCount / averageRating) at last sync
-  googleTotalReviews Int?
-  googleAvgRating    Float?
-  createdAt        DateTime          @default(now())
-  reviews          Review[]
-  rule             AutomationRule?
+  googleTotalReviews   Int?
+  googleAvgRating      Float?
+  /// Coordinates from Google Places (for local-rank location bias)
+  lat                  Float?
+  lng                  Float?
+  /// Comma-separated custom rank keywords (blank = auto from category + area)
+  rankKeywords         String?
+  createdAt            DateTime             @default(now())
+  reviews              Review[]
+  rule                 AutomationRule?
+  rankChecks           RankCheck[]
+  competitorSnaps      CompetitorSnapshot[]
+  aiChecks             AiVisibilityCheck[]
 
   @@unique([googleAccountName, googleLocationName])
 }
@@ -170,16 +182,16 @@ model AutomationRule {
 }
 
 model Review {
-  id                  String    @id @default(cuid())
+  id                  String          @id @default(cuid())
   locationId          String
-  location            Location  @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  location            Location        @relation(fields: [locationId], references: [id], onDelete: Cascade)
   /// Full v4 resource name: accounts/{a}/locations/{l}/reviews/{r}
-  googleReviewName    String    @unique
+  googleReviewName    String          @unique
   reviewerName        String
   reviewerPhotoUrl    String?
   /// Reviewer's total public review count, when known (used by fake heuristics)
   reviewerReviewCount Int?
-  isAnonymous         Boolean   @default(false)
+  isAnonymous         Boolean         @default(false)
   rating              Int
   comment             String?
   createTime          DateTime
@@ -187,7 +199,7 @@ model Review {
   replyText           String?
   replyTime           DateTime?
   /// NONE | PENDING_APPROVAL | POSTED | FAILED
-  replyStatus         String    @default("NONE")
+  replyStatus         String          @default("NONE")
   draftReply          String?
   draftSource         String?
   replyError          String?
@@ -200,7 +212,7 @@ model Review {
   replyEditedAt       DateTime?
   /// Owner/agency flag workflow (separate from fake-detection flagStatus):
   /// NONE | FLAGGED | REPORTED | RESOLVED | DISMISSED
-  flagState           String    @default("NONE")
+  flagState           String          @default("NONE")
   /// SPAM_FAKE | CONFLICT | OFF_TOPIC | PROFANITY | NEVER_VISITED | OTHER
   flagReason          String?
   flagNotes           String?
@@ -208,20 +220,27 @@ model Review {
   flaggedAt           DateTime?
   reportedAt          DateTime?
   flagClosedAt        DateTime?
+  /// Automatic policy check for 1–2★: RECOMMEND_REPORT | GENUINE (null = not checked)
+  policyVerdict       String?
+  /// SPAM_FAKE | CONFLICT | OFF_TOPIC | PROFANITY | NEVER_VISITED
+  policyCategory      String?
+  policyReasons       String?
+  policyCheckedAt     DateTime?
   revisions           ReplyRevision[]
   /// POSITIVE | NEUTRAL | NEGATIVE
-  sentiment           String    @default("NEUTRAL")
-  sentimentScore      Float     @default(0)
-  fakeScore           Int       @default(0)
+  sentiment           String          @default("NEUTRAL")
+  sentimentScore      Float           @default(0)
+  fakeScore           Int             @default(0)
   fakeReasons         String?
   /// NONE | SUSPECTED | REPORTED | DISMISSED
-  flagStatus          String    @default("NONE")
-  createdAt           DateTime  @default(now())
-  updatedAt           DateTime  @updatedAt
+  flagStatus          String          @default("NONE")
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
 
   @@index([locationId, createTime])
   @@index([replyStatus])
   @@index([flagState])
+  @@index([policyVerdict])
 }
 
 /// History of every published / edited / drafted reply text.
@@ -241,21 +260,21 @@ model ReplyRevision {
 
 /// User-defined custom dashboard. Widgets/scope are JSON strings for portability.
 model Dashboard {
-  id            String   @id @default(cuid())
-  userId        String
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name          String
-  description   String?
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
   /// JSON string[] of client ids (empty = all clients the user can see)
-  clientIds     String   @default("[]")
+  clientIds   String   @default("[]")
   /// JSON string[] of location ids (empty = all locations of selected clients)
-  locationIds   String   @default("[]")
-  rangeDays     Int      @default(30)
+  locationIds String   @default("[]")
+  rangeDays   Int      @default(30)
   /// JSON Widget[]: { id, type, title? }
-  widgets       String   @default("[]")
-  position      Int      @default(0)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  widgets     String   @default("[]")
+  position    Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }
 
 model Competitor {
@@ -279,4 +298,66 @@ model Activity {
   type      String
   message   String
   createdAt DateTime @default(now())
+}
+
+/// Weekly local (Maps) rank of a location for one keyword, from Google Places Text Search.
+model RankCheck {
+  id         String   @id @default(cuid())
+  locationId String
+  location   Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  keyword    String
+  /// 1-based position in Google's results; null = not in the top `depth`
+  rank       Int?
+  depth      Int      @default(20)
+  checkedAt  DateTime @default(now())
+
+  @@index([locationId, keyword, checkedAt])
+}
+
+/// Weekly snapshot of a nearby same-category competitor (Places rating / review count).
+model CompetitorSnapshot {
+  id          String   @id @default(cuid())
+  locationId  String
+  location    Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  placeId     String
+  name        String
+  rating      Float?
+  reviewCount Int?
+  distanceM   Int?
+  /// position in the category search (1 = top)
+  position    Int?
+  /// true for the client's own location (kept for side-by-side comparison)
+  isSelf      Boolean  @default(false)
+  checkedAt   DateTime @default(now())
+
+  @@index([locationId, checkedAt])
+  @@index([locationId, placeId, checkedAt])
+}
+
+/// Weekly AI-search visibility check (does an AI assistant mention the business?).
+model AiVisibilityCheck {
+  id         String   @id @default(cuid())
+  locationId String
+  location   Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  prompt     String
+  provider   String
+  mentioned  Boolean
+  /// 1-based position in the answer's list; null when not mentioned / not a list
+  position   Int?
+  excerpt    String?
+  checkedAt  DateTime @default(now())
+
+  @@index([locationId, checkedAt])
+}
+
+/// Status of background jobs (rankings / AI checks) for the admin page.
+model JobRun {
+  id         String    @id @default(cuid())
+  kind       String
+  status     String
+  message    String?
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+
+  @@index([kind, startedAt])
 }

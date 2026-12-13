@@ -33,7 +33,10 @@ providers.push(
       const login = normalizeLogin(String(creds?.email ?? ""));
       const password = String(creds?.password ?? "");
       if (!login || !password) return null;
-      const user = await db.user.findUnique({ where: { email: login }, include: { client: true } });
+      // A login ID (<slug>@tronx-orm) or the client's own email (login alias): same password.
+      const user =
+        (await db.user.findUnique({ where: { email: login }, include: { client: true } })) ??
+        (login.includes("@") ? await db.user.findFirst({ where: { loginEmail: login }, include: { client: true } }) : null);
       if (!user || !user.passwordHash || user.disabled || user.client?.status === "DISABLED") {
         await verifyPassword(password, DUMMY_HASH).catch(() => false);
         return null;

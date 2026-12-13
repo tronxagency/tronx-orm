@@ -7,6 +7,7 @@ import { groupClients, ungroup } from "@/lib/groups";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { LoginEmailError, setClientLoginEmail } from "@/lib/login-email";
 import { db } from "@/lib/db";
 import { availableLocations, refreshConnectionLocations } from "@/lib/gbp/connections";
 import { TONES, attachLocations, createClientLogin, defaultReplySettings, uniqueSlug } from "@/lib/onboarding";
@@ -156,7 +157,6 @@ export async function updateClientAction(formData: FormData) {
   const f = (k: string) => String(formData.get(k) ?? "").trim() || null;
   const name = z.string().trim().min(2).max(120).parse(formData.get("name"));
   const contactEmail = f("contactEmail");
-  if (contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) throw new Error("Contact email looks invalid");
   const cat = f("category");
   const logoUrl = f("logoUrl");
   if (logoUrl && !/^https:\/\/\S+$/.test(logoUrl)) throw new Error("Logo URL must start with https://");
@@ -165,14 +165,23 @@ export async function updateClientAction(formData: FormData) {
   await db.client.update({
     where: { id },
     data: {
-      name, contactName: f("contactName"), contactEmail, contactPhone: f("contactPhone"), industry: f("industry"), city: f("city"), logoUrl,
+      name, contactName: f("contactName"), contactPhone: f("contactPhone"), industry: f("industry"), city: f("city"), logoUrl,
       ...(color ? { color } : {}),
       ...(cat && cat !== "auto" && isCategory(cat) ? { category: cat, categorySource: "manual" } : {}),
       ...(cat === "auto" ? { categorySource: "name" } : {}),
     },
   });
   if (cat === "auto") await assignCategory(id);
+  // Contact email doubles as the client's portal login email (alias of their existing login).
+  let emailError: string | null = null;
+  try {
+    await setClientLoginEmail(staff.agencyId, id, contactEmail);
+  } catch (e) {
+    if (!(e instanceof LoginEmailError)) throw e;
+    emailError = e.message;
+  }
   revalidatePath(`/admin/clients/${id}`);
+  if (emailError) redirect(`/admin/clients/${id}?error=email&m=${encodeURIComponent(emailError)}`);
   revalidatePath("/admin");
 }
 

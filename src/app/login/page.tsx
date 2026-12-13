@@ -49,7 +49,7 @@ export default async function Login({ searchParams }: PageProps<"/login">) {
           <form action={passwordSignInAction} className="space-y-3">
             <div>
               <label className="label" htmlFor="email">Email or login ID</label>
-              <input id="email" name="email" type="text" autoComplete="username" required className="input" placeholder="yourbusiness@tronx-orm" />
+              <input id="email" name="email" type="text" autoComplete="username" required className="input" placeholder="you@business.com or yourbusiness@tronx-orm" />
             </div>
             <div>
               <label className="label" htmlFor="password">Password</label>

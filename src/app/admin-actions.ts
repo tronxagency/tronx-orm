@@ -8,6 +8,7 @@ import { db } from "@/lib/db";
 import { ensureClientDashboard } from "@/lib/client-dashboard";
 import { matchClient, parseCsv, rowsFromTable } from "@/lib/login-import";
 import { generatePassword, hashPassword, normalizeLogin, validateNewPassword, verifyPassword } from "@/lib/passwords";
+import { portalInvite, primaryClientLogin } from "@/lib/login-email";
 import { VIEW_AS_COOKIE, realUser, requireStaff, requireUser } from "@/lib/session";
 
 export interface CreatedLogin {
@@ -25,7 +26,7 @@ export async function createClientLoginAction(formData: FormData): Promise<Creat
   const staff = await requireStaff();
   const client = await ownClient(staff.agencyId, String(formData.get("clientId") ?? ""));
   const login = normalizeLogin(z.string().min(3).max(120).parse(String(formData.get("login") ?? "")));
-  if (await db.user.findUnique({ where: { email: login } })) return { client: client.name, login, status: "error: that login already exists" };
+  if (await db.user.findFirst({ where: { OR: [{ email: login }, { loginEmail: login }] } })) return { client: client.name, login, status: "error: that login already exists" };
   const typed = String(formData.get("password") ?? "").trim();
   if (typed) {
     const bad = validateNewPassword(typed);
@@ -140,4 +141,26 @@ export async function changePasswordAction(formData: FormData): Promise<{ ok: bo
   if (next === current) return { ok: false, error: "Choose a different password." };
   await db.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(next), passwordChangedAt: new Date(), failedAttempts: 0, lockedUntil: null } });
   return { ok: true };
+}
+
+/** Admin: generate a new strong password for the client's portal login. Returned once, never stored in plain text or logged. */
+export async function adminResetClientPasswordAction(clientId: string): Promise<{ ok: boolean; login?: string; loginEmail?: string | null; password?: string; error?: string }> {
+  const staff = await requireStaff();
+  const client = await ownClient(staff.agencyId, clientId);
+  const user = await primaryClientLogin(client.id);
+  if (!user) return { ok: false, error: "This client has no portal login yet." };
+  const password = generatePassword();
+  await db.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(password), failedAttempts: 0, lockedUntil: null, passwordChangedAt: new Date() } });
+  await db.activity.create({ data: { agencyId: staff.agencyId, clientId: client.id, type: "PASSWORD_RESET", message: `Portal password reset for ${user.email} by ${staff.email}` } });
+  return { ok: true, login: user.email, loginEmail: user.loginEmail, password };
+}
+
+/** Admin: build (but never send) the portal invite email text. */
+export async function buildPortalInviteAction(clientId: string): Promise<{ to: string | null; subject: string; body: string } | { error: string }> {
+  const staff = await requireStaff();
+  const client = await ownClient(staff.agencyId, clientId);
+  const user = await primaryClientLogin(client.id);
+  if (!user) return { error: "This client has no portal login yet." };
+  const portalClient = client.mergedIntoId ? await db.client.findUnique({ where: { id: client.mergedIntoId } }) : client;
+  return portalInvite({ clientName: portalClient?.name ?? client.name, slug: portalClient?.slug ?? client.slug, loginEmail: user.loginEmail, loginId: user.email, contactName: client.contactName });
 }

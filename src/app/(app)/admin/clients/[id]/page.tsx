@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AttachLocations, ResyncClientButton } from "@/components/admin/admin-buttons";
+import { ClientLoginTools } from "@/components/admin/login-tools";
 import { PageHeader } from "@/components/ui";
 import { db } from "@/lib/db";
 import { availableLocations } from "@/lib/gbp/connections";
@@ -21,7 +22,7 @@ export default async function AdminClient({ params, searchParams }: PageProps<"/
   const user = await requireAdminPage();
   const client = await db.client.findFirst({
     where: { id, agencyId: user.agencyId },
-    include: { locations: { orderBy: { title: "asc" }, include: { rule: true, connection: { select: { googleEmail: true } }, _count: { select: { reviews: true } } } }, users: { where: { role: "CLIENT" } }, groupMembers: { select: { id: true, name: true, users: { where: { role: "CLIENT" }, select: { id: true, email: true, disabled: true } } } } },
+    include: { locations: { orderBy: { title: "asc" }, include: { rule: true, connection: { select: { googleEmail: true } }, _count: { select: { reviews: true } } } }, users: { where: { role: "CLIENT" } }, groupMembers: { select: { id: true, name: true, users: { where: { role: "CLIENT" }, select: { id: true, email: true, loginEmail: true, disabled: true } } } } },
   });
   if (!client) notFound();
   const unreplied = await db.review.count({ where: { location: { clientId: client.id }, replyStatus: { not: "POSTED" } } });
@@ -44,6 +45,7 @@ export default async function AdminClient({ params, searchParams }: PageProps<"/
       />
       {sp.error === "group" && <p className="mb-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">This is a brand group. Ungroup it on the Admin page first (members are restored).</p>}
       {client.mergedIntoId && <p className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">This client is grouped into a brand portal; its locations and logins now show under the group.</p>}
+      {sp.error === "email" && <p className="mb-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">Login email not saved: {typeof sp.m === "string" ? sp.m : "invalid email"}</p>}
       {sp.error === "confirm" && <p className="mb-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">Type the exact client name to confirm deletion.</p>}
 
       <div className="grid gap-4 lg:grid-cols-3">
@@ -51,7 +53,7 @@ export default async function AdminClient({ params, searchParams }: PageProps<"/
           <h2 className="font-semibold">Client details</h2>
           <input type="hidden" name="clientId" value={client.id} />
           <div className="grid gap-3 sm:grid-cols-2">
-            {([["name", "Name *", client.name], ["contactName", "Contact name", client.contactName], ["contactEmail", "Contact email", client.contactEmail], ["contactPhone", "Contact phone", client.contactPhone], ["industry", "Industry", client.industry], ["city", "City", client.city]] as const).map(([k, l, v]) => (
+            {([["name", "Name *", client.name], ["contactName", "Contact name", client.contactName], ["contactEmail", "Contact / login email", client.contactEmail], ["contactPhone", "Contact phone", client.contactPhone], ["industry", "Industry", client.industry], ["city", "City", client.city]] as const).map(([k, l, v]) => (
               <div key={k}>
                 <label className="label">{l}</label>
                 <input name={k} defaultValue={v ?? ""} required={k === "name"} className="input" />
@@ -85,9 +87,11 @@ export default async function AdminClient({ params, searchParams }: PageProps<"/
         <div className="space-y-4">
           <div className="card space-y-2">
             <h2 className="font-semibold">Logins</h2>
-            <ul className="text-sm">{[...client.users, ...client.groupMembers.flatMap((m) => m.users)].map((u) => <li key={u.id}>{u.email}{u.disabled ? " (disabled)" : ""}</li>)}{!client.users.length && !client.groupMembers.some((m) => m.users.length) && <li className="text-zinc-500">No client login.</li>}</ul>
+            <ul className="space-y-0.5 text-sm">{[...client.users, ...client.groupMembers.flatMap((m) => m.users)].map((u) => <li key={u.id}>{u.email}{u.loginEmail ? <span className="text-zinc-500"> · also signs in as <b>{u.loginEmail}</b></span> : null}{u.disabled ? " (disabled)" : ""}</li>)}{!client.users.length && !client.groupMembers.some((m) => m.users.length) && <li className="text-zinc-500">No client login.</li>}</ul>
             {client.isGroup && <p className="text-xs text-zinc-500">Brand group of {client.groupMembers.length}: member logins open this group portal.</p>}
-            <Link className="text-sm text-brand-600 hover:underline" href="/admin/logins">Create / reset / disable logins →</Link>
+            <p className="text-xs text-zinc-500">The contact / login email signs in with the same password as the login ID.</p>
+            <ClientLoginTools clientId={client.id} hasLogin={!!(client.users.length || client.groupMembers.some((m) => m.users.length))} />
+            <Link className="text-sm text-brand-600 hover:underline" href="/admin/logins">All logins (create / disable / unlock) →</Link>
           </div>
           <div className="card space-y-2">
             <h2 className="font-semibold">Status</h2>

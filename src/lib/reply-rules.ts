@@ -9,9 +9,13 @@
  * - Rating with no comment: ask for date, time and bill number
  */
 
+import { composeReply } from "./reply-composer";
+
 export type Tone = "friendly" | "formal" | "warm-elegant" | "casual" | "warm" | "concise";
 
 export interface ReviewInput {
+  /** Stable id used to vary wording between reviews */
+  seed?: string;
   reviewerName: string;
   rating: number;
   comment?: string | null;
@@ -24,6 +28,8 @@ export interface RuleInput {
   businessName: string;
   customInstructions?: string | null;
   doNotMention?: string | null;
+  /** Client category (Restaurant, Salon, Hospital/Clinic…) for wording */
+  category?: string | null;
 }
 
 export const HOUSE_RULES = [
@@ -33,7 +39,15 @@ export const HOUSE_RULES = [
   "For 1–2 star reviews be gentle and apologetic for their experience, but never repeat, confirm or accept the reviewer's specific claims.",
   "If the rating has no written comment, thank them and ask them to share the date, time and bill number of their visit so the team can look into it.",
   "End with the sign-off on its own line.",
+  "Sound like a real person from the team: vary your wording, no corporate clichés such as 'valuable feedback', 'we strive to' or 'look forward to welcoming you back'.",
 ];
+
+/** Stock phrases that make replies read like templates. */
+export const TEMPLATED_RE =
+  /(valuable feedback|we strive to|look forward to welcoming you back|your satisfaction is our (?:top )?priority|sorry for the inconvenience caused|thank you for choosing us|we appreciate your business|we hope to serve you again|glad you had a great experience|dear valued (?:guest|customer)|thanks for your feedback)/i;
+
+/** Claim words a low-star reply must never echo back from the review. */
+const CLAIM_WORDS = ["rude", "dirty", "stale", "cold", "worst", "pathetic", "cockroach", "insect", "hair", "poisoning", "overcharged", "cheated", "fraud", "unhygienic", "disgusting", "horrible", "terrible", "smelly", "raw", "burnt", "abusive", "misbehaved", "scam", "fake"];
 
 const GENERIC_NAMES = new Set(["a google user", "google user", "anonymous", "user"]);
 
@@ -98,6 +112,12 @@ export function validateReply(text: string, review: ReviewInput, rule: RuleInput
   if (!hasComment(review) && !/date/i.test(text)) issues.push("No-comment rating: ask for the date, time and bill number.");
   if (review.rating <= 2 && /\b(you are right|you're right|we admit|our fault|we accept)\b/i.test(text))
     issues.push("Low-star reply must not accept the reviewer's claims.");
+  if (review.rating <= 2 && hasComment(review)) {
+    const c = review.comment!.toLowerCase();
+    const echoed = CLAIM_WORDS.filter((w) => new RegExp(`\\b${w}`).test(c) && new RegExp(`\\b${w}`, "i").test(body));
+    if (echoed.length) issues.push(`Low-star reply repeats the reviewer's claim (${echoed.join(", ")}).`);
+  }
+  if (TEMPLATED_RE.test(text)) issues.push("Uses a templated stock phrase.");
   return { ok: issues.length === 0, issues };
 }
 
@@ -125,7 +145,13 @@ export function pickDetail(comment: string): string | null {
   return words[0] ?? null;
 }
 
+/** Rich, non-repeating composer (see reply-composer.ts). */
 export function templateReply(review: ReviewInput, rule: RuleInput): string {
+  return composeReply(review, rule);
+}
+
+/** Previous simple template, kept for reference/tests of the old behaviour. */
+export function legacyTemplateReply(review: ReviewInput, rule: RuleInput): string {
   const fn = firstName(review.reviewerName);
   const hi = fn ? `${rule.tone === "formal" ? "Dear" : "Hi"} ${fn},` : rule.tone === "formal" ? "Dear Guest," : "Hello,";
   const biz = rule.businessName;

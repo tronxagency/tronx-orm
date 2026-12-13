@@ -30,12 +30,13 @@ function model() {
  * result against the house rules (one retry with feedback), and falls back to
  * the deterministic template so drafts always obey the rules.
  */
-export async function draftReply(review: ReviewInput, rule: RuleInput): Promise<Draft> {
+export async function draftReply(input: ReviewInput & { id?: string; googleReviewName?: string }, rule: RuleInput): Promise<Draft> {
+  const review: ReviewInput = { reviewerName: input.reviewerName, rating: input.rating, comment: input.comment, isAnonymous: input.isAnonymous, seed: input.seed ?? input.googleReviewName ?? input.id };
   if (AI_CONFIGURED) {
     try {
       let prompt = buildUserPrompt(review);
       for (let attempt = 0; attempt < 2; attempt++) {
-        const { text } = await generateText({ model: model(), system: buildSystemPrompt(rule), prompt, temperature: 0.6 });
+        const { text } = await generateText({ model: model(), system: buildSystemPrompt(rule), prompt, temperature: 0.8 });
         const clean = sanitizeReply(text);
         const withSignOff = clean.trim().endsWith(rule.signOff) ? clean : `${clean}\n\n${rule.signOff}`;
         const v = validateReply(withSignOff, review, rule);

@@ -2,6 +2,7 @@ import { db } from "./db";
 import { draftReply } from "./ai";
 import { burstCounts, scoreFakeReview } from "./fake-review";
 import { analyzeSentiment } from "./sentiment";
+import { checkPolicy } from "./policy-check";
 import { gbpClientFor } from "./gbp";
 import type { RuleInput } from "./reply-rules";
 
@@ -16,13 +17,14 @@ export interface SyncStats {
   error?: string;
 }
 
-export function ruleInputFor(loc: { title: string; client: { name: string }; rule: { tone: string; signOff: string; customInstructions: string | null; doNotMention?: string | null } | null }): RuleInput {
+export function ruleInputFor(loc: { title: string; client: { name: string; category?: string | null }; rule: { tone: string; signOff: string; customInstructions: string | null; doNotMention?: string | null } | null }): RuleInput {
   return {
     tone: loc.rule?.tone ?? "friendly",
     signOff: loc.rule?.signOff ?? `Team ${loc.client.name}`,
     businessName: loc.client.name,
     customInstructions: loc.rule?.customInstructions,
     doNotMention: loc.rule?.doNotMention ?? null,
+    category: loc.client.category ?? null,
   };
 }
 
@@ -97,6 +99,9 @@ export async function syncLocation(locationId: string, opts: { maxPages?: number
         await db.review.update({ where: { id: r.id }, data: { fakeScore: f.score, fakeReasons: f.reasons.join("; "), flagStatus } });
     }
 
+    // 1★ automation: policy-check unchecked 1–2★ reviews; auto-flag NEW 1★ into Negative & Flagged.
+    stats.flagged += await autoHandleNegatives(loc.id, new Set(toCreate.map((r) => r.googleReviewName as string)), bursts);
+
     // Safety: never draft/post unless auto-reply was explicitly switched on for this location.
     if (loc.rule?.autoReply) {
       const res = await processRules(loc.id);
@@ -114,6 +119,45 @@ export async function syncLocation(locationId: string, opts: { maxPages?: number
       await db.googleConnection.update({ where: { id: loc.connectionId }, data: { status: "ERROR", lastError: stats.error } });
   }
   return stats;
+}
+
+/**
+ * Policy-check 1–2★ reviews that were never checked, and auto-flag newly synced 1★ reviews
+ * (flaggedBy "automation"). Clear policy violations are marked RECOMMEND_REPORT so the owner
+ * can report them on Google in one click. DB-only: nothing is sent to Google.
+ */
+export async function autoHandleNegatives(locationId: string, newReviewNames: Set<string>, bursts?: Map<string, number>) {
+  const rows = await db.review.findMany({
+    where: { locationId, rating: { lte: 2 }, OR: [{ policyCheckedAt: null }, { googleReviewName: { in: [...newReviewNames] } }] },
+    select: { id: true, googleReviewName: true, rating: true, comment: true, reviewerName: true, reviewerReviewCount: true, flagState: true, createTime: true },
+  });
+  let flagged = 0;
+  const now = new Date();
+  for (const r of rows) {
+    const p = checkPolicy({ ...r, sameDayLowRatings: bursts?.get(r.id) ?? 0 });
+    // Only genuinely new 1★ (posted in the last 30 days) — a first import never floods the queue with history.
+    const autoFlag = r.rating === 1 && newReviewNames.has(r.googleReviewName) && r.flagState === "NONE" && r.createTime.getTime() > now.getTime() - 30 * 86_400_000;
+    await db.review.update({
+      where: { id: r.id },
+      data: {
+        policyVerdict: p.verdict,
+        policyCategory: p.category,
+        policyReasons: p.reasons.join("; ") || null,
+        policyCheckedAt: now,
+        ...(autoFlag
+          ? {
+              flagState: "FLAGGED",
+              flagReason: p.category ?? "OTHER",
+              flagNotes: p.verdict === "RECOMMEND_REPORT" ? `Auto-check: recommended to report (${p.reasons.join("; ")})` : "Auto-flagged new 1★ review: looks genuine, reply calmly",
+              flaggedBy: "automation",
+              flaggedAt: now,
+            }
+          : {}),
+      },
+    });
+    if (autoFlag) flagged++;
+  }
+  return flagged;
 }
 
 /** Draft replies for unreplied reviews; auto-post those the rule allows. */

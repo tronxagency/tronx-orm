@@ -42,8 +42,8 @@ export default async function PortalLogin({ params, searchParams }: PageProps<"/
           <form action={portalSignInAction} className="space-y-3">
             <input type="hidden" name="portal" value={client.slug} />
             <div>
-              <label className="label" htmlFor="email">Login ID</label>
-              <input id="email" name="email" type="text" autoComplete="username" autoCapitalize="none" required className="input" placeholder={`${client.slug}@tronx-orm`} />
+              <label className="label" htmlFor="email">Email or login ID</label>
+              <input id="email" name="email" type="text" autoComplete="username" autoCapitalize="none" required className="input" placeholder={`you@business.com or ${client.slug}@tronx-orm`} />
             </div>
             <div>
               <label className="label" htmlFor="password">Password</label>
