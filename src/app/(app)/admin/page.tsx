@@ -31,6 +31,10 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
     availableLocations(user.agencyId),
   ]);
   const candidates = await groupCandidates(user.agencyId);
+  const [flaggedOpen, autoOn] = await Promise.all([
+    db.review.count({ where: { flagState: { in: ["FLAGGED", "REPORTED"] }, location: { client: { agencyId: user.agencyId } } } }),
+    db.client.count({ where: { agencyId: user.agencyId, locations: { some: { rule: { autoReply: true } } } } }),
+  ]);
   const base = appUrl();
   const catCounts = clients.reduce<Record<string, number>>((m, c) => ({ ...m, [c.category]: (m[c.category] ?? 0) + 1 }), {});
   const unrepliedByLoc = new Map(unrepliedRows.map((r) => [r.locationId, r._count._all]));
@@ -45,6 +49,8 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
           <>
             <Link href="/admin/onboard" className="btn btn-primary">Onboard new client</Link>
             <Link href="/admin/logins" className="btn">Client logins</Link>
+            <Link href="/admin/flagged" className="btn">Flagged reviews{flaggedOpen ? ` (${flaggedOpen})` : ""}</Link>
+            <Link href="/admin/automation" className="btn">Automation{autoOn ? ` (${autoOn} ON)` : ""}</Link>
           </>
         }
       />

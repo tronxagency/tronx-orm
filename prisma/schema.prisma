@@ -74,6 +74,9 @@ model Client {
   mergedInto   Client?           @relation("BrandGroup", fields: [mergedIntoId], references: [id], onDelete: SetNull)
   groupMembers Client[]          @relation("BrandGroup")
   isGroup      Boolean           @default(false)
+  /// Agency override: when true no automation runs and the client cannot switch it on
+  automationPaused       Boolean   @default(false)
+  automationPausedReason String?
   createdAt   DateTime           @default(now())
   locations   Location[]
   competitors Competitor[]
@@ -156,6 +159,13 @@ model AutomationRule {
   signOff            String
   customInstructions String?
   skipSuspectedFake  Boolean  @default(true)
+  /// draft = generate drafts for approval (never posts) | auto = auto-publish ratings in autoPostRatings
+  mode               String   @default("draft")
+  /// 1–2★ handling: draft_flag (draft + surface for approval, never auto-posted) | ignore
+  negativeHandling   String   @default("draft_flag")
+  /// Words/topics replies must never mention (comma separated)
+  doNotMention       String?
+  updatedBy          String?
   updatedAt          DateTime @updatedAt
 }
 
@@ -185,6 +195,20 @@ model Review {
   clientApprovedAt    DateTime?
   /// Client portal: who suggested/edited the draft (login email)
   clientSuggestedBy   String?
+  /// Last person who published/edited the live reply, and when it was edited after first posting
+  replyUpdatedBy      String?
+  replyEditedAt       DateTime?
+  /// Owner/agency flag workflow (separate from fake-detection flagStatus):
+  /// NONE | FLAGGED | REPORTED | RESOLVED | DISMISSED
+  flagState           String    @default("NONE")
+  /// SPAM_FAKE | CONFLICT | OFF_TOPIC | PROFANITY | NEVER_VISITED | OTHER
+  flagReason          String?
+  flagNotes           String?
+  flaggedBy           String?
+  flaggedAt           DateTime?
+  reportedAt          DateTime?
+  flagClosedAt        DateTime?
+  revisions           ReplyRevision[]
   /// POSITIVE | NEUTRAL | NEGATIVE
   sentiment           String    @default("NEUTRAL")
   sentimentScore      Float     @default(0)
@@ -197,6 +221,22 @@ model Review {
 
   @@index([locationId, createTime])
   @@index([replyStatus])
+  @@index([flagState])
+}
+
+/// History of every published / edited / drafted reply text.
+model ReplyRevision {
+  id        String   @id @default(cuid())
+  reviewId  String
+  review    Review   @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  /// POSTED | EDITED | DRAFT_SAVED | EDIT_FAILED | REJECTED
+  action    String
+  text      String
+  actor     String
+  error     String?
+  createdAt DateTime @default(now())
+
+  @@index([reviewId, createdAt])
 }
 
 /// User-defined custom dashboard. Widgets/scope are JSON strings for portability.

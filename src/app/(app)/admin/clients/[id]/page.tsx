@@ -134,8 +134,9 @@ export default async function AdminClient({ params, searchParams }: PageProps<"/
                 {r?.skipSuspectedFake !== false && <input type="hidden" name="skipSuspectedFake" value="on" />}
                 {r?.customInstructions && <input type="hidden" name="customInstructions" value={r.customInstructions} />}
                 <label className="flex items-center gap-2"><input type="checkbox" name="autoReply" defaultChecked={!!r?.autoReply} /> Auto-reply</label>
+                <select name="mode" defaultValue={r?.mode ?? "draft"} className="input" title="Mode"><option value="draft">Drafts for approval</option><option value="auto">Auto-publish</option></select>
                 <select name="tone" defaultValue={r?.tone ?? "friendly"} className="input">
-                  <option value="friendly">Friendly</option><option value="warm-elegant">Warm &amp; elegant</option><option value="formal">Formal</option><option value="casual">Casual</option>
+                  <option value="friendly">Friendly</option><option value="warm-elegant">Warm &amp; elegant</option><option value="formal">Formal</option><option value="casual">Casual</option><option value="warm">Warm</option><option value="concise">Concise</option>
                 </select>
                 <input name="signOff" defaultValue={r?.signOff ?? `Team ${client.name}`} className="input" />
                 <div className="flex flex-wrap gap-2">

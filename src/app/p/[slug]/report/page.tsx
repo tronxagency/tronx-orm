@@ -4,6 +4,7 @@ import { PrintButton } from "@/components/print-button";
 import { PortalShell } from "@/components/portal/portal-shell";
 import { Delta, Kpi, ReviewCard, fmtHours, monthLabel } from "@/components/portal/bits";
 import { requirePortal } from "@/lib/portal";
+import { negativeCounts } from "@/lib/portal-reviews";
 import { istMonth, lastMonths, portalMonthReport } from "@/lib/portal-data";
 
 export const metadata = { title: "Monthly report" };
@@ -20,7 +21,7 @@ export default async function PortalReport({ params, searchParams }: PageProps<"
   const lowRated = r.reviews.filter((x) => x.rating <= 3).slice(0, 10);
 
   return (
-    <PortalShell access={access} tab="report" locations={r.locations} loc={r.location?.id}>
+    <PortalShell access={access} tab="report" locations={r.locations} loc={r.location?.id} alerts={(await negativeCounts(client.id)).unreplied}>
       <div className="no-print flex flex-wrap items-center gap-2">
         <div className="flex flex-wrap gap-1.5">
           {months.slice(0, 6).map((m) => (

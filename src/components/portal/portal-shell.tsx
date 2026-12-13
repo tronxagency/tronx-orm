@@ -8,10 +8,12 @@ import { ClientAvatar } from "./avatar";
 import { LocationSwitcher } from "./location-switcher";
 
 const TABS = [
-  { key: "overview", label: "Progress", href: "" },
+  { key: "overview", label: "Overview", href: "" },
   { key: "reviews", label: "Reviews", href: "/reviews" },
+  { key: "negative", label: "Negative & Flagged", href: "/negative" },
+  { key: "automation", label: "Automation", href: "/automation" },
   { key: "report", label: "Monthly report", href: "/report" },
-  { key: "account", label: "Account", href: "/account" },
+  { key: "account", label: "Account & Terms", href: "/account" },
 ] as const;
 
 export function PortalShell({
@@ -19,8 +21,10 @@ export function PortalShell({
   tab,
   locations,
   loc,
+  alerts,
   children,
 }: {
+  alerts?: number;
   access: PortalAccess;
   tab: (typeof TABS)[number]["key"];
   locations?: { id: string; title: string; address: string | null }[];
@@ -59,11 +63,12 @@ export function PortalShell({
           {TABS.map((t) => (
             <Link
               key={t.key}
-              href={`${base}${t.href}${t.key === "account" ? "" : q}`}
+              href={`${base}${t.href}${t.key === "account" || t.key === "automation" ? "" : q}`}
               className={`whitespace-nowrap border-b-2 px-3 py-2 text-sm ${tab === t.key ? "font-semibold" : "border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"}`}
               style={tab === t.key ? { borderColor: client.color, color: client.color } : undefined}
             >
               {t.label}
+              {t.key === "negative" && alerts ? <span className="ml-1.5 rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-semibold text-white">{alerts}</span> : null}
             </Link>
           ))}
         </nav>
@@ -79,7 +84,13 @@ export function PortalShell({
         )}
         {children}
       </main>
-      <footer className="no-print py-6 text-center text-xs text-zinc-400">Powered by TronX ORM · data from Google Business Profile</footer>
+      <footer className="no-print space-y-1 py-6 text-center text-xs text-zinc-400">
+        <p>Powered by TronX ORM · data from Google Business Profile</p>
+        <p>
+          <Link href={`${base}/account#terms`} className="hover:underline">Portal Terms</Link> · <Link href={`${base}/account#review-policy`} className="hover:underline">Review Reply Guidelines</Link> ·{" "}
+          <Link href={`${base}/account#automation-consent`} className="hover:underline">Automation Consent</Link> · <Link href={`${base}/account#privacy`} className="hover:underline">Data Privacy</Link>
+        </p>
+      </footer>
     </div>
   );
 }

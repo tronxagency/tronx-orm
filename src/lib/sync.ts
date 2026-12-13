@@ -16,12 +16,13 @@ export interface SyncStats {
   error?: string;
 }
 
-export function ruleInputFor(loc: { title: string; client: { name: string }; rule: { tone: string; signOff: string; customInstructions: string | null } | null }): RuleInput {
+export function ruleInputFor(loc: { title: string; client: { name: string }; rule: { tone: string; signOff: string; customInstructions: string | null; doNotMention?: string | null } | null }): RuleInput {
   return {
     tone: loc.rule?.tone ?? "friendly",
     signOff: loc.rule?.signOff ?? `Team ${loc.client.name}`,
     businessName: loc.client.name,
     customInstructions: loc.rule?.customInstructions,
+    doNotMention: loc.rule?.doNotMention ?? null,
   };
 }
 
@@ -119,9 +120,18 @@ export async function syncLocation(locationId: string, opts: { maxPages?: number
 export async function processRules(locationId: string) {
   const loc = await db.location.findUniqueOrThrow({ where: { id: locationId }, include: { rule: true, client: true, connection: true } });
   const rule = loc.rule;
+  if (!rule?.autoReply || loc.client.automationPaused) return { autoPosted: 0, queued: 0 };
   const ruleInput = ruleInputFor(loc);
   const autoRatings = new Set((rule?.autoPostRatings ?? "").split(",").map((s) => Number(s.trim())).filter(Boolean));
+  // 1–2★ are NEVER auto-published; they are drafted for approval (or ignored).
+  autoRatings.delete(1);
+  autoRatings.delete(2);
+  if (rule.mode !== "auto") autoRatings.clear();
   const replyRatings = rule?.replyRatings ? new Set(rule.replyRatings.split(",").map((s) => Number(s.trim())).filter(Boolean)) : null;
+  if (replyRatings && rule.negativeHandling === "ignore") {
+    replyRatings.delete(1);
+    replyRatings.delete(2);
+  }
   const since = rule && rule.maxAgeDays > 0 ? new Date(Date.now() - rule.maxAgeDays * 86_400_000) : new Date(0);
   const pending = await db.review.findMany({
     where: { locationId, replyStatus: { in: ["NONE", "FAILED"] }, createTime: { gte: since }, ...(replyRatings ? { rating: { in: [...replyRatings] } } : {}) },
@@ -134,7 +144,7 @@ export async function processRules(locationId: string) {
   for (const r of pending) {
     const draft = r.draftReply ? { text: r.draftReply, source: r.draftSource ?? "template" } : await draftReply(r, ruleInput);
     const blockedAsFake = (rule?.skipSuspectedFake ?? true) && r.flagStatus === "SUSPECTED";
-    if (rule?.autoReply && autoRatings.has(r.rating) && !blockedAsFake) {
+    if (autoRatings.has(r.rating) && !blockedAsFake) {
       const ok = await postReply(r.id, draft.text, "automation");
       if (ok.ok) autoPosted++;
     } else {

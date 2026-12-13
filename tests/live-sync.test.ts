@@ -99,10 +99,16 @@ describe("live sync (mocked Google API)", () => {
     expect(s.created).toBe(1);
   });
 
-  it("posts replies only when auto-reply is explicitly ON", async () => {
+  it("posts replies only when auto-reply is ON *and* mode is auto-publish", async () => {
     reviewPages = [[review(10, 1)]];
     const { locId } = await setup(true);
+    // Auto-reply ON but default mode = drafts for approval → nothing posted.
     await sync.syncLocation(locId);
+    expect(calls.filter((c) => c.method === "PUT")).toHaveLength(0);
+    expect((await db.review.findFirstOrThrow({ where: { locationId: locId } })).replyStatus).toBe("PENDING_APPROVAL");
+    await db.automationRule.update({ where: { locationId: locId }, data: { mode: "auto" } });
+    await db.review.updateMany({ where: { locationId: locId }, data: { replyStatus: "NONE", draftReply: null } });
+    await sync.processRules(locId);
     expect(calls.filter((c) => c.method === "PUT")).toHaveLength(1);
   });
 

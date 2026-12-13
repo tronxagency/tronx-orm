@@ -9,7 +9,7 @@
  * - Rating with no comment: ask for date, time and bill number
  */
 
-export type Tone = "friendly" | "formal" | "warm-elegant" | "casual";
+export type Tone = "friendly" | "formal" | "warm-elegant" | "casual" | "warm" | "concise";
 
 export interface ReviewInput {
   reviewerName: string;
@@ -23,6 +23,7 @@ export interface RuleInput {
   signOff: string;
   businessName: string;
   customInstructions?: string | null;
+  doNotMention?: string | null;
 }
 
 export const HOUSE_RULES = [
@@ -165,6 +166,8 @@ export function buildSystemPrompt(rule: RuleInput): string {
     formal: "formal, courteous and polished",
     "warm-elegant": "warm, graceful and elegant",
     casual: "relaxed and conversational but still professional",
+    warm: "warm, heartfelt and gracious",
+    concise: "brief and to the point (2 short sentences), still polite",
   };
   return [
     `You write public owner replies to Google reviews for ${rule.businessName}.`,
@@ -172,7 +175,8 @@ export function buildSystemPrompt(rule: RuleInput): string {
     "Rules:",
     ...HOUSE_RULES.map((r) => `- ${r}`),
     `- The sign-off is exactly: "${rule.signOff}"`,
-    rule.customInstructions ? `Extra instructions from the agency: ${rule.customInstructions}` : "",
+    rule.customInstructions ? `Extra instructions from the business: ${rule.customInstructions}` : "",
+    rule.doNotMention ? `Never mention: ${rule.doNotMention}` : "",
     "Return only the reply text.",
   ]
     .filter(Boolean)

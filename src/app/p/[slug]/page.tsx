@@ -8,6 +8,8 @@ import { CATEGORY_LABELS, isCategory } from "@/lib/category";
 import { requirePortal } from "@/lib/portal";
 import { portalDashboard } from "@/lib/portal-data";
 import { fmtDate } from "@/lib/utils";
+import { db } from "@/lib/db";
+import { negativeCounts } from "@/lib/portal-reviews";
 
 export const metadata = { title: "Progress" };
 
@@ -17,6 +19,16 @@ export default async function PortalHome({ params, searchParams }: PageProps<"/p
   const access = await requirePortal(slug);
   const { client } = access;
   const d = await portalDashboard(client.id, client.category, typeof loc === "string" ? loc : null);
+  const locScope = d.location ? [d.location.id] : undefined;
+  const [neg, urgent] = await Promise.all([
+    negativeCounts(client.id, locScope),
+    db.review.findMany({
+      where: { location: { clientId: client.id }, ...(locScope ? { locationId: { in: locScope } } : {}), rating: { in: [1, 2] }, replyStatus: { not: "POSTED" }, flagState: { notIn: ["RESOLVED", "DISMISSED"] } },
+      orderBy: { createTime: "desc" },
+      take: 3,
+      select: { id: true, reviewerName: true, rating: true, comment: true, createTime: true, location: { select: { title: true } } },
+    }),
+  ]);
   const labels = CATEGORY_LABELS[isCategory(client.category) ? client.category : "Other"];
   const color = client.color;
   const lastSync = d.locations.reduce<Date | null>((m, l) => (l.lastSyncedAt && (!m || l.lastSyncedAt > m) ? l.lastSyncedAt : m), null);
@@ -24,7 +36,7 @@ export default async function PortalHome({ params, searchParams }: PageProps<"/p
   const pct = (n: number) => (sentTotal ? Math.round((n / sentTotal) * 100) : 0);
 
   return (
-    <PortalShell access={access} tab="overview" locations={d.locations} loc={d.location?.id}>
+    <PortalShell access={access} tab="overview" locations={d.locations} loc={d.location?.id} alerts={neg.unreplied}>
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h2 className="text-xl font-semibold">{d.location ? d.location.title : d.locations.length > 1 ? `All ${d.locations.length} locations` : "Your progress"}</h2>
@@ -32,6 +44,25 @@ export default async function PortalHome({ params, searchParams }: PageProps<"/p
         </div>
         <Link href={`/p/${client.slug}/report${d.location ? `?loc=${d.location.id}` : ""}`} className="btn text-sm">Monthly report (PDF / CSV)</Link>
       </div>
+
+      {(neg.unreplied > 0 || neg.flagged > 0) && (
+        <section className="card border-rose-200 bg-rose-50/60 p-4 dark:border-rose-500/30 dark:bg-rose-500/5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-semibold text-rose-700 dark:text-rose-300">
+              {neg.unreplied > 0 ? `${neg.unreplied} negative review${neg.unreplied === 1 ? "" : "s"} (1–2★) waiting for a reply` : "No unreplied negative reviews"}
+              {neg.flagged > 0 ? ` · ${neg.flagged} flagged` : ""}
+            </h3>
+            <Link href={`/p/${client.slug}/negative${d.location ? `?loc=${d.location.id}` : ""}`} className="btn text-sm">Open Negative &amp; Flagged →</Link>
+          </div>
+          {urgent.length > 0 && (
+            <ul className="mt-2 space-y-1 text-sm">
+              {urgent.map((r) => (
+                <li key={r.id} className="truncate"><span className="text-amber-500">{"★".repeat(r.rating)}</span> <b>{r.reviewerName}</b> · {fmtDate(r.createTime)}{d.locations.length > 1 ? ` · ${r.location.title}` : ""} — <span className="text-zinc-600 dark:text-zinc-400">{r.comment ?? "rating only"}</span></li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       {d.total === 0 ? (
         <Empty>No Google reviews yet for this {labels.place}. As soon as {labels.customers} leave reviews, your progress will show here.</Empty>

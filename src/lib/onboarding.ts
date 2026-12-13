@@ -5,7 +5,7 @@ import { generatePassword, hashPassword, normalizeLogin } from "./passwords";
 import { slugify } from "./utils";
 import type { AvailableLocation } from "./gbp/connections";
 
-export const TONES = ["friendly", "formal", "warm-elegant", "casual"] as const;
+export const TONES = ["friendly", "formal", "warm-elegant", "casual", "warm", "concise"] as const;
 export type Tone = (typeof TONES)[number];
 
 export interface ReplySettings {
