@@ -45,6 +45,19 @@ export default async function PortalHome({ params, searchParams }: PageProps<"/p
         <Link href={`/p/${client.slug}/report${d.location ? `?loc=${d.location.id}` : ""}`} className="btn text-sm">Monthly report (PDF / CSV)</Link>
       </div>
 
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Link href={`/p/${client.slug}/insights${d.location ? `?loc=${d.location.id}` : ""}`} className="card block p-4 hover:ring-1 hover:ring-zinc-300 dark:hover:ring-zinc-700">
+          <div className="text-[11px] font-medium uppercase tracking-wide text-zinc-500">Insights</div>
+          <div className="mt-1 font-semibold">{d.top.negative[0] ? `Most criticised: ${d.top.negative.slice(0, 2).map((t) => t.theme).join(", ")}` : "Where you're lacking"}</div>
+          <p className="text-xs text-zinc-500">Top 3 problems to fix, worked out from your real reviews →</p>
+        </Link>
+        <Link href={`/p/${client.slug}/rankings${d.location ? `?loc=${d.location.id}` : ""}`} className="card block p-4 hover:ring-1 hover:ring-zinc-300 dark:hover:ring-zinc-700">
+          <div className="text-[11px] font-medium uppercase tracking-wide text-zinc-500">Rankings &amp; Competitors</div>
+          <div className="mt-1 font-semibold">Google Maps position, nearby competitors, AI visibility</div>
+          <p className="text-xs text-zinc-500">Updated weekly →</p>
+        </Link>
+      </div>
+
       {(neg.unreplied > 0 || neg.flagged > 0) && (
         <section className="card border-rose-200 bg-rose-50/60 p-4 dark:border-rose-500/30 dark:bg-rose-500/5">
           <div className="flex flex-wrap items-center justify-between gap-2">

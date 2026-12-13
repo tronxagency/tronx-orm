@@ -69,7 +69,7 @@ export function ReplyEditor({ review, canAct, color }: { review: R; canAct: bool
               <button className="btn text-xs" disabled={pending} onClick={() => run({ action: "reject" })}>Reject draft</button>
             </>
           )}
-          {!review.draftReply && live && <button className="btn text-xs" onClick={() => begin(review.replyText ?? "")}>Edit sent reply</button>}
+          {!review.draftReply && live && <button className="btn text-xs font-medium" style={{ color, borderColor: color }} title="Change the reply that is already live on Google" onClick={() => begin(review.replyText ?? "")}>✎ Edit sent reply</button>}
           {!review.draftReply && !live && <button className="btn text-xs text-white" style={{ background: color, borderColor: color }} onClick={() => begin("")}>Reply</button>}
           <button
             className="btn text-xs"

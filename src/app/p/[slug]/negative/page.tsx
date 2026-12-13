@@ -16,7 +16,7 @@ export default async function PortalNegative({ params, searchParams }: PageProps
   const { client, user } = access;
   const locations = await db.location.findMany({ where: { clientId: client.id }, orderBy: { title: "asc" }, select: { id: true, title: true, address: true } });
   const loc = typeof sp.loc === "string" && locations.some((l) => l.id === sp.loc) ? sp.loc : undefined;
-  const status = typeof sp.f === "string" && ["unreplied", "replied", "flagged", "resolved"].includes(sp.f) ? sp.f : "all";
+  const status = typeof sp.f === "string" && ["unreplied", "replied", "flagged", "recommended", "resolved"].includes(sp.f) ? sp.f : "all";
   const page = Math.max(1, Math.min(10_000, Number(sp.page) || 1));
   const where = reviewWhere(client.id, locations.map((l) => l.id), { loc, status, view: "negative" });
   const [count, reviews, neg] = await Promise.all([
@@ -43,19 +43,21 @@ export default async function PortalNegative({ params, searchParams }: PageProps
           <h2 className="text-xl font-semibold">Negative &amp; Flagged</h2>
           <p className="text-sm text-zinc-500">Every 1★ and 2★ review, plus any review you or TronX flagged, so nothing negative is missed.</p>
         </div>
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="card p-3"><div className="text-[11px] uppercase tracking-wide text-zinc-500">Unreplied 1–2★</div><div className={`text-2xl font-semibold ${neg.unreplied ? "text-rose-600" : ""}`}>{neg.unreplied}</div></div>
           <div className="card p-3"><div className="text-[11px] uppercase tracking-wide text-zinc-500">Flagged / reported</div><div className="text-2xl font-semibold">{neg.flagged}</div></div>
+          <div className="card p-3"><div className="text-[11px] uppercase tracking-wide text-zinc-500">Recommended to report</div><div className={`text-2xl font-semibold ${neg.recommended ? "text-violet-600" : ""}`}>{neg.recommended}</div></div>
           <div className="card p-3"><div className="text-[11px] uppercase tracking-wide text-zinc-500">All 1–2★</div><div className="text-2xl font-semibold">{neg.total}</div></div>
         </div>
         <div className="flex flex-wrap gap-1.5">
-          {[["all", "All negative"], ["unreplied", "Unreplied"], ["replied", "Replied"], ["flagged", "Flagged / Reported"], ["resolved", "Resolved / Dismissed"]].map(([k, l]) => (
+          {[["all", "All negative"], ["unreplied", "Unreplied"], ["replied", "Replied"], ["flagged", "Flagged / Reported"], ["recommended", "Recommended to report"], ["resolved", "Resolved / Dismissed"]].map(([k, l]) => (
             <Link key={k} href={href({ f: k === "all" ? undefined : k })} className={chip(status === k)} style={status === k ? { background: client.color } : undefined}>{l}</Link>
           ))}
         </div>
         <details className="card p-3 text-sm">
           <summary className="cursor-pointer font-medium">How flagging &amp; reporting works</summary>
           <ol className="mt-2 list-decimal space-y-1 pl-5 text-zinc-600 dark:text-zinc-400">
+            <li>Every new 1★ review is <b>auto-flagged</b> here and in TronX&apos;s queue. An automatic check marks clear policy violations (spam, fake / never visited, off-topic, profanity, conflict of interest) as <b>Recommended to report</b>. Genuine complaints are never reported; they get a calm reply.</li>
             <li>Click <b>Flag / Report review</b> and choose a reason (spam/fake, conflict of interest, off-topic, profanity, never visited, other). TronX is notified in its Flagged Reviews queue.</li>
             <li>Google has no API for reporting, so open the review on Google (<b>Open on Google to report</b>) → ⋮ next to the review → <b>Report review</b>, then click <b>I reported it to Google</b>.</li>
             <li>When Google decides, mark it <b>resolved</b> (removed) or <b>dismissed</b> (kept). A calm, polite public reply is still the best response to a genuine complaint.</li>

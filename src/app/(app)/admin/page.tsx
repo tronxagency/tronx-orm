@@ -51,6 +51,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
             <Link href="/admin/logins" className="btn">Client logins</Link>
             <Link href="/admin/flagged" className="btn">Flagged reviews{flaggedOpen ? ` (${flaggedOpen})` : ""}</Link>
             <Link href="/admin/automation" className="btn">Automation{autoOn ? ` (${autoOn} ON)` : ""}</Link>
+            <Link href="/admin/integrations" className="btn">Rankings &amp; AI</Link>
           </>
         }
       />

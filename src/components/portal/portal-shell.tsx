@@ -11,6 +11,8 @@ const TABS = [
   { key: "overview", label: "Overview", href: "" },
   { key: "reviews", label: "Reviews", href: "/reviews" },
   { key: "negative", label: "Negative & Flagged", href: "/negative" },
+  { key: "insights", label: "Insights", href: "/insights" },
+  { key: "rankings", label: "Rankings & Competitors", href: "/rankings" },
   { key: "automation", label: "Automation", href: "/automation" },
   { key: "report", label: "Monthly report", href: "/report" },
   { key: "account", label: "Account & Terms", href: "/account" },

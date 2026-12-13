@@ -20,6 +20,10 @@ export const REVIEW_SELECT = {
   flaggedAt: true,
   reportedAt: true,
   flagClosedAt: true,
+  flaggedBy: true,
+  policyVerdict: true,
+  policyCategory: true,
+  policyReasons: true,
   location: { select: { title: true, mapsUri: true, placeId: true } },
 } as const;
 
@@ -40,6 +44,7 @@ export function reviewWhere(clientId: string, locIds: string[], f: ReviewFilter)
   if (f.view === "negative") {
     // Negative & Flagged: every 1–2★ review plus anything flagged/reported at any rating.
     if (s === "flagged") and.push({ flagState: { in: ["FLAGGED", "REPORTED"] } });
+    else if (s === "recommended") and.push({ policyVerdict: "RECOMMEND_REPORT", flagState: { notIn: ["RESOLVED", "DISMISSED"] } });
     else if (s === "resolved") and.push({ flagState: { in: ["RESOLVED", "DISMISSED"] } });
     else {
       and.push({ OR: [{ rating: { in: [1, 2] } }, { flagState: { in: ["FLAGGED", "REPORTED"] } }] });
@@ -56,10 +61,11 @@ export function reviewWhere(clientId: string, locIds: string[], f: ReviewFilter)
 
 export async function negativeCounts(clientId: string, locIds?: string[]) {
   const base = { location: { clientId }, ...(locIds ? { locationId: { in: locIds } } : {}) };
-  const [unreplied, flagged, total] = await Promise.all([
+  const [unreplied, flagged, total, recommended] = await Promise.all([
     db.review.count({ where: { ...base, rating: { in: [1, 2] }, replyStatus: { not: "POSTED" }, flagState: { notIn: ["RESOLVED", "DISMISSED"] } } }),
     db.review.count({ where: { ...base, flagState: { in: ["FLAGGED", "REPORTED"] } } }),
     db.review.count({ where: { ...base, rating: { in: [1, 2] } } }),
+    db.review.count({ where: { ...base, policyVerdict: "RECOMMEND_REPORT", flagState: { notIn: ["RESOLVED", "DISMISSED"] } } }),
   ]);
-  return { unreplied, flagged, total };
+  return { unreplied, flagged, total, recommended };
 }

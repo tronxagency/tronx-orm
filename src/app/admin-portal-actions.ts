@@ -42,6 +42,6 @@ export async function adminFlagAction(formData: FormData) {
   const reviewId = String(formData.get("reviewId") ?? "");
   const action = String(formData.get("action") ?? "") as FlagAction;
   const review = await db.review.findFirstOrThrow({ where: { id: reviewId, location: { client: { agencyId: staff.agencyId } } }, include: { location: { select: { clientId: true, title: true } } } });
-  await applyFlag({ email: `TronX (${staff.email})`, agencyId: staff.agencyId }, review, action, { reason: formData.get("reason") ?? review.flagReason ?? "OTHER", notes: formData.get("notes") ?? undefined });
+  await applyFlag({ email: `TronX (${staff.email})`, agencyId: staff.agencyId }, review, action, { reason: formData.get("reason") ?? review.flagReason ?? review.policyCategory ?? "OTHER", notes: formData.get("notes") ?? undefined });
   revalidatePath("/admin/flagged");
 }

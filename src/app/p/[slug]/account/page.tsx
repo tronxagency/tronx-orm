@@ -25,6 +25,7 @@ export default async function PortalAccount({ params }: PageProps<"/p/[slug]/acc
           <h2 className="font-semibold">Account</h2>
           <dl className="grid grid-cols-[auto,1fr] gap-x-4 gap-y-1.5 text-sm">
             <dt className="text-zinc-500">Signed in as</dt><dd className="break-all font-medium">{access.user.email}</dd>
+            {full?.loginEmail && <><dt className="text-zinc-500">Login email</dt><dd className="break-all">{full.loginEmail} <span className="text-xs text-zinc-500">(same password)</span></dd></>}
             <dt className="text-zinc-500">Business</dt><dd>{client.name}</dd>
             <dt className="text-zinc-500">Category</dt><dd>{client.category}</dd>
             <dt className="text-zinc-500">Portal</dt><dd className="break-all"><a className="hover:underline" href={portal}>{portal}</a></dd>

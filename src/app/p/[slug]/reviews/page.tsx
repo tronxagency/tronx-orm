@@ -43,6 +43,7 @@ export default async function PortalReviews({ params, searchParams }: PageProps<
         <div>
           <h2 className="text-xl font-semibold">Reviews</h2>
           <p className="text-sm text-zinc-500">Reply, edit a reply you already sent, or flag a review. Every publish goes live on your Google Business Profile.</p>
+          <p className="mt-1 text-xs text-zinc-500">Already replied? Click <b>✎ Edit sent reply</b> under any review to change it on Google at any time. Every version is kept in History.</p>
         </div>
         <form className="flex gap-2" action={`/p/${client.slug}/reviews`}>
           {loc && <input type="hidden" name="loc" value={loc} />}

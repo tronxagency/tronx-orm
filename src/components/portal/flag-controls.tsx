@@ -24,10 +24,10 @@ export function FlagBadge({ state, reason }: { state: string; reason?: string | 
   return <span className={`badge ${STATE_CLS[state] ?? ""}`}>{STATE_LABEL[state] ?? state}{reason ? ` · ${REASONS[reason] ?? reason}` : ""}</span>;
 }
 
-export function FlagControls({ reviewId, state, rating, mapsUrl, canAct }: { reviewId: string; state: string; rating: number; mapsUrl: string | null; canAct: boolean }) {
+export function FlagControls({ reviewId, state, rating, mapsUrl, canAct, recommended }: { reviewId: string; state: string; rating: number; mapsUrl: string | null; canAct: boolean; recommended?: string | null }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [reason, setReason] = useState("SPAM_FAKE");
+  const [reason, setReason] = useState(recommended && recommended in REASONS ? recommended : "SPAM_FAKE");
   const [notes, setNotes] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -50,6 +50,7 @@ export function FlagControls({ reviewId, state, rating, mapsUrl, canAct }: { rev
       <div className="flex flex-wrap gap-2">
         {state === "NONE" && !open && (
           <>
+            {recommended && googleLink}
             <button className="btn text-xs" onClick={() => setOpen(true)}>⚑ Flag / Report review</button>
             {rating <= 2 && <button className="btn text-xs" disabled={pending} onClick={() => act("resolve")}>Mark resolved</button>}
           </>

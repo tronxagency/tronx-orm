@@ -5,7 +5,9 @@ import { PortalShell } from "@/components/portal/portal-shell";
 import { Delta, Kpi, ReviewCard, fmtHours, monthLabel } from "@/components/portal/bits";
 import { requirePortal } from "@/lib/portal";
 import { negativeCounts } from "@/lib/portal-reviews";
-import { istMonth, lastMonths, portalMonthReport } from "@/lib/portal-data";
+import { istMonth, lastMonths, monthStart, portalMonthReport } from "@/lib/portal-data";
+import { computeInsights } from "@/lib/insights";
+import { InsightsView } from "@/components/portal/insights-view";
 
 export const metadata = { title: "Monthly report" };
 
@@ -18,6 +20,10 @@ export default async function PortalReport({ params, searchParams }: PageProps<"
   const month = typeof sp.month === "string" && /^\d{4}-\d{2}$/.test(sp.month) && months.includes(sp.month) ? sp.month : istMonth(new Date());
   const r = await portalMonthReport(client.id, client.category, month, typeof sp.loc === "string" ? sp.loc : null);
   const locQ = r.location ? `&loc=${r.location.id}` : "";
+  // Insights as of the end of the report month (or now, for the current month).
+  const [yy, mm] = month.split("-").map(Number);
+  const monthEnd = monthStart(new Date(Date.UTC(yy, mm, 1)).toISOString().slice(0, 7));
+  const ins = await computeInsights(client.id, client.category, r.location?.id ?? null, monthEnd < new Date() ? monthEnd : new Date());
   const lowRated = r.reviews.filter((x) => x.rating <= 3).slice(0, 10);
 
   return (
@@ -67,6 +73,10 @@ export default async function PortalReport({ params, searchParams }: PageProps<"
             {r.top.negative[0] && <p className="text-sm">⚠️ Needs attention: <b>{r.top.negative.map((t) => t.theme).join(", ")}</b></p>}
           </section>
         </div>
+        <section className="space-y-2">
+          <h3 className="font-semibold">Where you&apos;re lacking (90 days to {monthLabel(month)})</h3>
+          <InsightsView ins={ins} color={client.color} compact />
+        </section>
         <section className="space-y-3">
           <h3 className="font-semibold">Reviews of 3★ and below ({r.reviews.filter((x) => x.rating <= 3).length})</h3>
           {lowRated.length ? lowRated.map((x) => <ReviewCard key={x.id} r={x} showLocation={!r.location && r.locations.length > 1} />) : <p className="text-sm text-zinc-500">None this month. 🎉</p>}
