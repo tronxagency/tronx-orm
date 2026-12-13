@@ -6,6 +6,10 @@
     {
       "path": "/api/cron/sync",
       "schedule": "11 5 * * *"
+    },
+    {
+      "path": "/api/cron/weekly",
+      "schedule": "30 0 * * *"
     }
   ],
   "regions": [
