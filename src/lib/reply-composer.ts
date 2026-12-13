@@ -221,6 +221,12 @@ const formalize = (s: string) => CONTRACTIONS.reduce((t, [re, r]) => t.replace(r
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+/** "Oktober - The Brewery" → "Oktober", "Dravida | South By Cravery" → "Dravida" (how staff actually say it). */
+export function shortName(name: string): string {
+  const s = name.split(/\s+[-|–·]\s+|\s*\(/)[0].trim();
+  return s.length >= 3 ? s : name.trim();
+}
+
 /** Compose a reply. Pure + deterministic for a given seed. */
 export function composeReply(review: ComposeInput, rule: ComposeRule): string {
   const seed = `${review.seed ?? ""}|${review.reviewerName}|${review.comment ?? ""}|${review.rating}`;
@@ -233,7 +239,7 @@ export function composeReply(review: ComposeInput, rule: ComposeRule): string {
   };
   const ck = catKey(rule.category);
   const v = VISIT[ck];
-  const b = rule.businessName;
+  const b = shortName(rule.businessName);
   const fn = firstName(review.reviewerName);
   const greet = fn ? `${formal ? "Dear" : pick(["Hi", "Hello", "Hi", "~Hey"])} ${fn},` : formal ? "Dear Guest," : "Hello,";
   const fill = (s: string, d = "", t = "") => s.replace(/\{d\}/g, d).replace(/\{v\}/g, v).replace(/\{b\}/g, b).replace(/\{t\}/g, t);

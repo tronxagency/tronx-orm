@@ -66,3 +66,13 @@ export function portalInvite(o: { clientName: string; slug: string; loginEmail: 
   ].join("\n");
   return { to: o.loginEmail, subject, body };
 }
+
+/** Resolve a sign-in identifier: login ID (<slug>@tronx-orm / staff email) first, then a client's login-email alias. */
+export async function findLoginUser(loginRaw: string) {
+  const login = (loginRaw ?? "").trim().toLowerCase();
+  if (!login) return null;
+  const byId = await db.user.findUnique({ where: { email: login }, include: { client: true } });
+  if (byId) return byId;
+  if (!login.includes("@")) return null;
+  return db.user.findFirst({ where: { loginEmail: login }, include: { client: true } });
+}

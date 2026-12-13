@@ -4,6 +4,7 @@ import Credentials from "next-auth/providers/credentials";
 import { db } from "@/lib/db";
 import { GOOGLE_CONFIGURED } from "@/lib/env";
 import { clientMayUsePortal } from "@/lib/portal-rules";
+import { findLoginUser } from "@/lib/login-email";
 import { afterFailure, isLocked, normalizeLogin, verifyPassword } from "@/lib/passwords";
 
 // Fixed hash so unknown logins cost the same time as wrong passwords (no user enumeration by timing).
@@ -34,9 +35,7 @@ providers.push(
       const password = String(creds?.password ?? "");
       if (!login || !password) return null;
       // A login ID (<slug>@tronx-orm) or the client's own email (login alias): same password.
-      const user =
-        (await db.user.findUnique({ where: { email: login }, include: { client: true } })) ??
-        (login.includes("@") ? await db.user.findFirst({ where: { loginEmail: login }, include: { client: true } }) : null);
+      const user = await findLoginUser(login);
       if (!user || !user.passwordHash || user.disabled || user.client?.status === "DISABLED") {
         await verifyPassword(password, DUMMY_HASH).catch(() => false);
         return null;

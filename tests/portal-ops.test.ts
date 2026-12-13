@@ -192,7 +192,7 @@ describe("negative reviews & flagging", () => {
     // never leaks another client's reviews, even with a foreign location id
     const foreign = await db.review.findMany({ where: pr.reviewWhere(a.c.id, [a.l.id], { view: "negative", loc: b.l.id }) });
     expect(foreign.every((r) => r.locationId === a.l.id)).toBe(true);
-    expect(await pr.negativeCounts(a.c.id)).toEqual({ unreplied: 1, flagged: 1, total: 2 });
+    expect(await pr.negativeCounts(a.c.id)).toEqual({ unreplied: 1, flagged: 1, total: 2, recommended: 0 });
     await ops.flagReview(a.user, a.r1.id, "resolve");
     expect(await ids("resolved")).toEqual([a.r1.id]);
     expect((await pr.negativeCounts(a.c.id)).unreplied).toBe(0);
