@@ -8,6 +8,7 @@ import { db } from "@/lib/db";
 import { draftReply } from "@/lib/ai";
 import { postReply, ruleInputFor, syncLocation, type SyncStats } from "@/lib/sync";
 import { normalizeSignOff, validateReply } from "@/lib/reply-rules";
+import { nextEnabledAt } from "@/lib/auto-publish";
 import { canEdit, clientScope, requireEditor, requireUser } from "@/lib/session";
 import { isWidgetType, type Widget } from "@/lib/widgets";
 import { slugify } from "@/lib/utils";
@@ -161,7 +162,9 @@ export async function updateRuleAction(formData: FormData) {
     customInstructions: String(formData.get("customInstructions") ?? "").trim() || null,
     skipSuspectedFake: formData.get("skipSuspectedFake") === "on",
   };
-  await db.automationRule.upsert({ where: { locationId }, create: { locationId, ...data }, update: data });
+  const existingRule = await db.automationRule.findUnique({ where: { locationId }, select: { autoReply: true, enabledAt: true } });
+  const withCutoff = { ...data, enabledAt: nextEnabledAt(existingRule, data.autoReply) };
+  await db.automationRule.upsert({ where: { locationId }, create: { locationId, ...withCutoff }, update: withCutoff });
   await db.activity.create({ data: { agencyId: user.agencyId, clientId: loc.clientId, type: "RULE_UPDATED", message: `Automation updated for ${loc.title}` } });
   revalidatePath("/automation");
   revalidatePath("/admin", "layout");

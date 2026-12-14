@@ -15,7 +15,7 @@ export async function pauseAutomationAction(formData: FormData) {
   const client = await ownClient(staff.agencyId, String(formData.get("clientId") ?? ""));
   const reason = String(formData.get("reason") ?? "").trim().slice(0, 200) || null;
   await db.client.update({ where: { id: client.id }, data: { automationPaused: true, automationPausedReason: reason } });
-  const off = await db.automationRule.updateMany({ where: { location: { clientId: client.id }, autoReply: true }, data: { autoReply: false, updatedBy: staff.email } });
+  const off = await db.automationRule.updateMany({ where: { location: { clientId: client.id }, autoReply: true }, data: { autoReply: false, enabledAt: null, updatedBy: staff.email } });
   await db.activity.create({ data: { agencyId: staff.agencyId, clientId: client.id, type: "AUTOMATION_PAUSED", message: `TronX (${staff.email}) paused automation${reason ? `: ${reason}` : ""}; ${off.count} location(s) switched OFF` } });
   revalidatePath("/admin/automation");
 }
@@ -31,7 +31,7 @@ export async function resumeAutomationAction(clientId: string) {
 export async function turnOffAutomationAction(clientId: string) {
   const staff = await requireStaff();
   const client = await ownClient(staff.agencyId, clientId);
-  const off = await db.automationRule.updateMany({ where: { location: { clientId: client.id }, autoReply: true }, data: { autoReply: false, updatedBy: staff.email } });
+  const off = await db.automationRule.updateMany({ where: { location: { clientId: client.id }, autoReply: true }, data: { autoReply: false, enabledAt: null, updatedBy: staff.email } });
   await db.activity.create({ data: { agencyId: staff.agencyId, clientId: client.id, type: "AUTOMATION_UPDATED", message: `TronX (${staff.email}) switched auto-reply OFF for ${off.count} location(s)` } });
   revalidatePath("/admin/automation");
 }

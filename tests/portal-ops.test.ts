@@ -167,7 +167,7 @@ describe("automation settings", () => {
 
   it("automation drafts 1–2★ (never posts them) and posts nothing in draft mode or when paused", async () => {
     const { a } = await seed();
-    await db.automationRule.update({ where: { locationId: a.l.id }, data: { autoReply: true, mode: "auto", autoPostRatings: "1,2,3,4,5", replyRatings: "1,2,3,4,5", maxAgeDays: 0 } });
+    await db.automationRule.update({ where: { locationId: a.l.id }, data: { autoReply: true, mode: "auto", autoPostRatings: "1,2,3,4,5", replyRatings: "1,2,3,4,5", maxAgeDays: 0, enabledAt: new Date(Date.now() - 365 * 86_400_000) } });
     await db.client.update({ where: { id: a.c.id }, data: { automationPaused: true } });
     expect(await sync.processRules(a.l.id)).toEqual({ autoPosted: 0, queued: 0 });
     await db.client.update({ where: { id: a.c.id }, data: { automationPaused: false } });

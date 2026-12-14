@@ -32,6 +32,8 @@ export interface GbpClient {
   listAccounts(): Promise<GbpAccount[]>;
   listLocations(accountName: string): Promise<GbpLocation[]>;
   listReviews(accountName: string, locationName: string, opts?: { since?: Date | null; maxPages?: number; onTotals?: (t: { total?: number; avg?: number }) => void }): Promise<GbpReview[]>;
+  /** Fresh read of one review (null when Google no longer has it). */
+  getReview(reviewName: string): Promise<GbpReview | null>;
   updateReply(reviewName: string, comment: string): Promise<{ comment: string; updateTime: Date }>;
   deleteReply(reviewName: string): Promise<void>;
 }

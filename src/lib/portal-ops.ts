@@ -2,6 +2,7 @@ import { normalizeSignOff, signOffForInput } from "./reply-rules";
 import { db } from "./db";
 import { draftReply } from "./ai";
 import { gbpClientFor } from "./gbp";
+import { nextEnabledAt } from "./auto-publish";
 import { ruleInputFor } from "./sync";
 
 /**
@@ -283,11 +284,14 @@ export async function saveAutomation(u: PortalUser | null | undefined, locationI
   if (data.autoReply && client.automationPaused) throw new PortalError(`Automation is paused by TronX${client.automationPausedReason ? `: ${client.automationPausedReason}` : ""}. Contact your account manager.`, 409);
   const locs = await db.location.findMany({ where: { clientId: user.clientId, ...(locationId === "all" ? {} : { id: String(locationId) }) }, select: { id: true, title: true } });
   if (!locs.length) throw new PortalError("Location not found.", 404);
+  const now = new Date();
   for (const l of locs) {
+    const existing = await db.automationRule.findUnique({ where: { locationId: l.id }, select: { autoReply: true, enabledAt: true } });
+    const enabledAt = nextEnabledAt(existing, fields.autoReply, now);
     await db.automationRule.upsert({
       where: { locationId: l.id },
-      create: { locationId: l.id, maxAgeDays: 30, ...fields, updatedBy: user.email },
-      update: { ...fields, updatedBy: user.email },
+      create: { locationId: l.id, maxAgeDays: 30, ...fields, enabledAt, updatedBy: user.email },
+      update: { ...fields, enabledAt, updatedBy: user.email },
     });
   }
   await db.activity.create({

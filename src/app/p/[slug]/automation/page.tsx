@@ -42,6 +42,10 @@ export default async function PortalAutomation({ params, searchParams }: PagePro
         <div className="card p-3"><div className="text-[11px] uppercase tracking-wide text-zinc-500">Drafts waiting</div><div className="text-lg font-semibold">{draftCount}</div></div>
         <div className="card p-3"><div className="text-[11px] uppercase tracking-wide text-zinc-500">Unreplied 1–2★</div><div className="text-lg font-semibold">{neg.unreplied}</div></div>
       </div>
+      {onCount > 0 && !client.automationPaused && (() => {
+        const cut = locations.reduce<Date | null>((m, l) => (l.rule?.autoReply && l.rule.enabledAt && (!m || l.rule.enabledAt > m) ? l.rule.enabledAt : m), null);
+        return cut ? <p className="text-xs text-zinc-500">Automatic replies only cover reviews posted after {fmtDate(cut, true)} IST. Older reviews are never replied to automatically, and a review that already has a reply on Google is never replied to again.</p> : null;
+      })()}
       {mixed && <p className="text-xs text-amber-700 dark:text-amber-300">Locations currently have different settings; the form shows {ruleSource?.title}. Saving with “All locations” applies these settings to every location.</p>}
       <AutomationForm key={selected} initial={initial} locations={locations.map((l) => ({ id: l.id, title: l.title }))} locationId={selected} paused={client.automationPaused ? (client.automationPausedReason ?? "1") : null} canAct={canAct} color={client.color} />
 

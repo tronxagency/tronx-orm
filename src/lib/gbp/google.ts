@@ -152,6 +152,35 @@ export class GoogleGbpClient implements GbpClient {
     return out;
   }
 
+  async getReview(reviewName: string): Promise<GbpReview | null> {
+    type Raw = {
+      name: string;
+      reviewer?: { displayName?: string; profilePhotoUrl?: string; isAnonymous?: boolean };
+      starRating?: string;
+      comment?: string;
+      createTime: string;
+      updateTime: string;
+      reviewReply?: { comment: string; updateTime: string };
+    };
+    try {
+      const x = await this.call<Raw>(`${V4_API}/${reviewName}`);
+      return {
+        name: x.name,
+        reviewerName: x.reviewer?.displayName ?? "A Google user",
+        reviewerPhotoUrl: x.reviewer?.profilePhotoUrl,
+        isAnonymous: !!x.reviewer?.isAnonymous,
+        rating: STAR_MAP[x.starRating ?? ""] ?? 0,
+        comment: x.comment,
+        createTime: new Date(x.createTime),
+        updateTime: new Date(x.updateTime),
+        reply: x.reviewReply ? { comment: x.reviewReply.comment, updateTime: new Date(x.reviewReply.updateTime) } : undefined,
+      };
+    } catch (err) {
+      if (err instanceof GoogleApiError && err.status === 404) return null;
+      throw err;
+    }
+  }
+
   async updateReply(reviewName: string, comment: string) {
     const r = await this.call<{ comment: string; updateTime: string }>(`${V4_API}/${reviewName}/reply`, {
       method: "PUT",

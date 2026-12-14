@@ -18,6 +18,7 @@ let encrypt: (s: string) => string;
 const calls: { method: string; url: string }[] = [];
 let ns = 0;
 let reviewPages: Record<string, unknown>[][] = [];
+const putReplies = new Map<string, { comment: string; updateTime: string }>();
 
 function review(i: number, daysAgo: number, replied = false) {
   const t = new Date(Date.now() - daysAgo * 86_400_000).toISOString();
@@ -36,7 +37,16 @@ beforeAll(async () => {
     calls.push({ method, url: String(url) });
     const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json" } });
     if (String(url).startsWith("https://oauth2.googleapis.com/token")) return json({ access_token: "at", expires_in: 3600 });
-    if (method === "PUT" && String(url).endsWith("/reply")) return json({ comment: JSON.parse(String(init?.body)).comment, updateTime: new Date().toISOString() });
+    if (method === "PUT" && String(url).endsWith("/reply")) {
+      const reply = { comment: JSON.parse(String(init?.body)).comment, updateTime: new Date().toISOString() };
+      putReplies.set(String(url).replace("https://mybusiness.googleapis.com/v4/", "").replace(/\/reply$/, ""), reply);
+      return json(reply);
+    }
+    if (method === "GET" && /\/reviews\/[^?/]+$/.test(String(url))) {
+      const name = String(url).replace("https://mybusiness.googleapis.com/v4/", "");
+      const found = reviewPages.flat().find((r) => r.name === name);
+      return found ? json({ ...found, ...(putReplies.has(name) ? { reviewReply: putReplies.get(name) } : {}) }) : json({ error: { message: "not found" } }, 404);
+    }
     if (String(url).includes("/reviews?")) {
       const token = new URL(String(url)).searchParams.get("pageToken");
       const idx = token ? Number(token) : 0;
@@ -63,6 +73,8 @@ async function setup(autoReply: boolean) {
   const [locId] = await onboarding.attachLocations(client.id, client.name, [
     { name: `locations/9${Math.floor(Math.random() * 1e6)}`, title: "Native South · Jubilee Hills", address: "Road 36, Jubilee Hills, Hyderabad", accountName: "accounts/1", accountDisplayName: "TRONX", connectionId: conn.id, googleEmail: conn.googleEmail, placeId: "ChIJtest", primaryCategory: "categories/gcid:south_indian_restaurant", primaryCategoryName: "South Indian restaurant" },
   ], { ...onboarding.defaultReplySettings(client.name), autoReply });
+  // The cutoff is "now" when switched on; these fixtures use reviews from the last days, so move it back.
+  if (autoReply) await db.automationRule.update({ where: { locationId: locId }, data: { enabledAt: new Date(Date.now() - 7 * 86_400_000) } });
   return { agency, client, locId };
 }
 

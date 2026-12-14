@@ -177,6 +177,8 @@ model AutomationRule {
   negativeHandling   String   @default("draft_flag")
   /// Words/topics replies must never mention (comma separated)
   doNotMention       String?
+  /// Moment auto-reply was switched ON. Only reviews created AFTER this are ever drafted/posted (never the backlog).
+  enabledAt          DateTime?
   updatedBy          String?
   updatedAt          DateTime @updatedAt
 }
