@@ -63,7 +63,7 @@ export default async function PortalAccount({ params }: PageProps<"/p/[slug]/acc
           <ul className="mt-1 list-disc space-y-1 pl-5">
             <li>This portal is provided by TronX Ai Smart Consultancy (TRONX), Hyderabad, as part of your Online Reputation Management (ORM) service. It shows only your own business&apos;s Google Business Profile data.</li>
             <li>Your login is personal to your business. Keep your password private; 5 wrong attempts lock the account for 15 minutes. Tell TRONX immediately if you think your login was shared or misused.</li>
-            <li>Review data is synced from Google once a day (10:41 AM IST) and may lag Google by up to a day. Ratings and counts on Google are the source of truth.</li>
+            <li>Review data is synced from Google once a day in the morning (IST) and may lag Google by up to a day. Ratings and counts on Google are the source of truth.</li>
             <li>TRONX may pause automation or a login to protect your Business Profile (for example on unusual activity or a Google policy concern) and will tell you why.</li>
           </ul>
         </div>

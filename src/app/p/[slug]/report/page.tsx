@@ -19,6 +19,9 @@ export default async function PortalReport({ params, searchParams }: PageProps<"
   const months = lastMonths(12).reverse();
   const month = typeof sp.month === "string" && /^\d{4}-\d{2}$/.test(sp.month) && months.includes(sp.month) ? sp.month : istMonth(new Date());
   const r = await portalMonthReport(client.id, client.category, month, typeof sp.loc === "string" ? sp.loc : null);
+  // Themes table: mentioned themes only, most mentioned first. "Most praised" only lists themes actually praised.
+  const themes = r.themes.filter((t) => t.mentions > 0).sort((a, b) => b.mentions - a.mentions || b.positive - a.positive);
+  const mostPraised = r.top.positive.filter((t) => t.positive > 0 && t.mentions > 0);
   const locQ = r.location ? `&loc=${r.location.id}` : "";
   // Insights as of the end of the report month (or now, for the current month).
   const [yy, mm] = month.split("-").map(Number);
@@ -61,15 +64,15 @@ export default async function PortalReport({ params, searchParams }: PageProps<"
           </section>
           <section className="card p-4">
             <h3 className="mb-2 font-semibold">Themes this month</h3>
-            {r.themes.length === 0 ? (
+            {themes.length === 0 ? (
               <p className="text-sm text-zinc-500">Not enough written reviews this month.</p>
             ) : (
               <table className="w-full text-sm">
                 <thead className="text-left text-xs text-zinc-500"><tr><th className="py-1">Theme</th><th>Mentions</th><th>Praised</th><th>Criticised</th></tr></thead>
-                <tbody>{r.themes.map((t) => <tr key={t.theme} className="border-t border-zinc-100 dark:border-zinc-800"><td className="py-1.5">{t.theme}</td><td>{t.mentions}</td><td className="text-emerald-600">{t.positive}</td><td className="text-rose-600">{t.negative}</td></tr>)}</tbody>
+                <tbody>{themes.map((t) => <tr key={t.theme} className="border-t border-zinc-100 dark:border-zinc-800"><td className="py-1.5">{t.theme}</td><td>{t.mentions}</td><td className="text-emerald-600">{t.positive}</td><td className="text-rose-600">{t.negative}</td></tr>)}</tbody>
               </table>
             )}
-            {r.top.positive[0] && <p className="mt-3 text-sm">👍 Most praised: <b>{r.top.positive.map((t) => t.theme).join(", ")}</b></p>}
+            {mostPraised.length > 0 && <p className="mt-3 text-sm">👍 Most praised: <b>{mostPraised.map((t) => t.theme).join(", ")}</b></p>}
             {r.top.negative[0] && <p className="text-sm">⚠️ Needs attention: <b>{r.top.negative.map((t) => t.theme).join(", ")}</b></p>}
           </section>
         </div>

@@ -74,9 +74,21 @@ export function mergedLexicon(category: string): Record<string, string[]> {
 const matches = (t: string, stem: string) =>
   stem.includes(" ") ? t.includes(stem) : new RegExp(`(^|[^a-z])${stem.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`).test(t);
 
-function snippet(comment: string, stems: string[]): string {
-  const sentences = comment.replace(/\s+/g, " ").split(/(?<=[.!?])\s+/);
-  const hit = sentences.find((s) => stems.some((st) => matches(s.toLowerCase(), st))) ?? sentences[0];
+const NEG_WORDS = /\b(bad|badly|worst|worse|terrible|horrible|poor|poorly|pathetic|awful|rude|slow|cold|stale|bland|tasteless|dirty|late|delay\w*|waited|waiting|wait time|long wait|overpriced|expensive|costly|pricey|disappoint\w*|average|below|mediocre|ordinary|undercooked|uncooked|overcooked|burnt|soggy|small|less|waste|issue\w*|problem\w*|complain\w*|unprofessional|misbehav\w*|ignor\w*|charg\w*|hidden|cheat\w*|scam|loud|noisy|cramped|congested|unhygien\w*|smell\w*|sick|fell ill|never|not|no|wasn'?t|didn'?t|don'?t|isn'?t|won'?t|hardly|lacking|lack)\b/i;
+const POS_WORDS = /\b(good|great|nice|amazing|lovely|excellent|perfect|delicious|loved?|fantastic|wonderful|awesome|best|tasty|friendly|polite|beautiful|pleasant|super|fabulous|enjoyed|recommend)\b/i;
+
+/** Negative sentiment: has a negative cue, or no positive cue at all (neutral "okay" complaints count as not positive). */
+export function isNegativeSentence(s: string): boolean {
+  if (NEG_WORDS.test(s)) return true;
+  return !POS_WORDS.test(s);
+}
+
+/** Sentences that mention the theme AND read negative; null when the review only praises this theme. */
+export function snippet(comment: string, stems: string[]): string | null {
+  const sentences = comment.replace(/\s+/g, " ").split(/(?<=[.!?])\s+|\s*;\s*|\s+(?=but\b|however\b|although\b)/i).map((x) => x.trim()).filter(Boolean);
+  const mentioning = sentences.filter((s) => stems.some((st) => matches(s.toLowerCase(), st)));
+  const hit = mentioning.find(isNegativeSentence);
+  if (!hit) return null;
   return hit.length > 180 ? `${hit.slice(0, 177)}…` : hit;
 }
 
@@ -112,7 +124,7 @@ export async function computeInsights(clientId: string, category: string, locati
         prev30,
         share: negText.length ? Math.round((hits.length / negText.length) * 100) : 0,
         trend: (last30 > prev30 ? "up" : last30 < prev30 ? "down" : "flat") as InsightTheme["trend"],
-        examples: hits.slice(0, 2).map((r) => snippet(r.comment!, stems)),
+        examples: hits.map((r) => snippet(r.comment!, stems)).filter((x): x is string => !!x).slice(0, 2),
         action: actionFor(theme, category),
       };
     })

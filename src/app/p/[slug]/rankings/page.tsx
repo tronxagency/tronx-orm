@@ -106,7 +106,7 @@ export default async function PortalRankings({ params, searchParams }: PageProps
           </ul>
         )}
       </section>
-      <p className="text-[11px] text-zinc-400">Current Google rating{shown.length > 1 ? "s" : ""}: {shown.map((l) => `${multi ? `${l.title} ` : ""}${l.googleAvgRating ?? "—"}★ (${l.googleTotalReviews?.toLocaleString("en-IN") ?? "—"} reviews)`).join(" · ")}</p>
+      <p className="text-[11px] text-zinc-400">Current Google rating{shown.length > 1 ? "s" : ""}: {shown.map((l) => `${multi ? `${l.title} ` : ""}${l.googleAvgRating != null ? l.googleAvgRating.toFixed(1) : "—"}★ (${l.googleTotalReviews?.toLocaleString("en-IN") ?? "—"} reviews)`).join(" · ")}</p>
     </PortalShell>
   );
 }
